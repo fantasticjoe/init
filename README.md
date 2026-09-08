@@ -3,33 +3,110 @@
 
 Copyright (c) 2026 Zhouyue Zhu
 
-One-shot setup script for a new server: installs zsh, Oh My Zsh, and a curated plugin set, then updates `~/.zshrc`.
+One-shot setup script for a new server: installs zsh, Oh My Zsh, and a curated
+plugin set, then updates `~/.zshrc`. Runs straight from a pipe, asks before it
+changes anything, and leaves no temp files behind.
 
 # Usage
 
+One-liner, nothing to download first:
+
 ```bash
-./init.sh
+curl -fsSL https://raw.githubusercontent.com/<user>/init/main/init.sh | bash
 ```
 
-Non-interactive mode runs all steps by default (except Miniforge3). Interactive mode asks for each step and each plugin (default is Yes).
+It still asks before doing anything: stdin carries the script in that mode, so
+prompts are read from `/dev/tty`. You get a short menu:
+
+```
+  1) Quick setup   recommended defaults
+  2) Custom        choose each step
+  3) Quit
+```
+
+Then it prints the plan and asks once more before touching the machine.
+
+Fully unattended (CI, cloud-init, Dockerfile):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/<user>/init/main/init.sh | bash -s -- --yes
+```
+
+With no terminal at all, every step takes its default without prompting.
+Or clone and run it locally:
+
+```bash
+./init.sh --dry-run
+```
+
+## Options
+
+| Option | Effect |
+| --- | --- |
+| `-y`, `--yes` | Accept every default; never prompt |
+| `-n`, `--dry-run` | Print the plan, change nothing |
+| `--miniforge` / `--no-miniforge` | Install Miniforge3 (off by default) |
+| `--no-packages` | Skip the system package install |
+| `--no-omz` | Skip the Oh My Zsh install |
+| `--no-plugins` | Skip the plugin install |
+| `--no-zshrc` | Do not touch `~/.zshrc` |
+| `--no-chsh` | Do not change the default shell |
+| `--no-conda-init` | Skip `conda init zsh` after installing Miniforge3 |
+| `--full-upgrade` | Arch/Manjaro: use `pacman -Syu` instead of `pacman -Sy` |
+| `--no-color` | Disable colored output |
+| `-h`, `--help` | Show help |
+
+Every step reports `ok` / `--` / `FAILED` in a summary at the end, and the exit
+code is non-zero if any step failed.
+
+# Leaves nothing behind
+
+- Downloaded installers go to a temp file that is removed on success, on
+  failure, and on `Ctrl-C` (`EXIT`/`INT`/`TERM` traps).
+- An interrupted Miniforge3 install or plugin clone has its half-written
+  directory removed, so the next run retries cleanly instead of treating the
+  leftovers as "already installed".
+- `~/.zshrc` is only rewritten when the content actually changes, so re-runs
+  do not pile up backups.
+- Child processes run with stdin detached, so under `curl | bash` nothing can
+  consume the script itself; commands that legitimately need to prompt (sudo,
+  chsh) are given the terminal explicitly.
 
 # Features
 
 - Install system packages: zsh, git, curl, wget, ca-certificates
+  (on FreeBSD the CA package is `ca_root_nss`; on MacPorts it is `curl-ca-bundle`)
 - Install Oh My Zsh
 - Optional Miniforge3 install (default: No)
-- Install Zsh plugins
+- Install Zsh plugins (a plugin that fails to clone is skipped and not added to `plugins=`)
 - Update `~/.zshrc` with theme and plugins
+  - Skipped entirely (with a warning) if Oh My Zsh is not installed, so no
+    inert config lines or orphan plugin clones are left behind
+  - If the theme/plugins lines are missing, they are inserted **before** the
+    `source`/`.` line that loads oh-my-zsh so they take effect; multi-line
+    `plugins=( ... )` blocks are replaced whole
+  - If no plugins were selected, an existing `plugins=(...)` line is left
+    unchanged (never overwritten with an empty list)
+  - When the content actually changes, the old file is first backed up to
+    `~/.zshrc.bak.<timestamp>`; re-runs that change nothing create no backup
+  - A symlinked `~/.zshrc` (dotfile managers) is written through the link;
+    a regular file is replaced atomically
 - Optionally set zsh as the default shell
+  - Adds the zsh path to `/etc/shells` if missing (with root/sudo; prompts for
+    sudo here if the package-install step was skipped earlier)
+  - In non-interactive sessions `chsh` is skipped for non-root users (it would
+    need a password prompt); the manual command is printed instead
 
 # Plugins
 
+In `plugins=(...)` order:
+
 - git
-- zsh-syntax-highlighting
 - z
 - zsh-autosuggestions
 - conda-zsh-completion
 - extract
+- zsh-syntax-highlighting
 
 Note: `zsh-syntax-highlighting` is placed last in the plugin list to avoid rendering issues.
 
@@ -65,7 +142,7 @@ Note: `zsh-syntax-highlighting` is placed last in the plugin list to avoid rende
 Notes:
 - FreeBSD is supported for package install via `pkg`, but Miniforge3 is not available on FreeBSD
 - Arch/Manjaro uses `pacman -Sy` (no full upgrade) by default
-- Interactive mode can opt into `pacman -Syu` (full upgrade)
+- Opt into `pacman -Syu` (full upgrade) with `--full-upgrade`, `PACMAN_FULL_UPGRADE=1`, or the custom-setup prompt
 
 # CPU architectures
 
@@ -87,6 +164,10 @@ Non-interactive overrides:
 # Safety notes
 
 - System package installs require root/sudo; if not available, the script skips that step and continues user-space setup.
+- Each optional step degrades gracefully: a failure (network, missing tool, unsupported OS) is reported and the remaining steps still run.
+- Interrupted installs are detected instead of silently reused: a Miniforge prefix without `bin/conda`, or a plugin directory that is not a git clone, produces an error telling you what to remove before re-running.
+- On Debian/Ubuntu, `DEBIAN_FRONTEND=noninteractive` is passed via `env`; hardened sudoers configs that whitelist only `apt-get` may reject this — run the script as root in that case.
+- `~/.zshrc` is backed up to `~/.zshrc.bak.<timestamp>` before it is modified (no backup when a re-run changes nothing).
 - Remote installs (Oh My Zsh, Miniforge3, plugins) are fetched from official sources; review or pin versions if you need stricter supply-chain controls.
 
 # License
