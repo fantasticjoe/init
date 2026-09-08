@@ -54,11 +54,40 @@ Or clone and run it locally:
 | `--no-chsh` | Do not change the default shell |
 | `--no-conda-init` | Skip `conda init zsh` after installing Miniforge3 |
 | `--full-upgrade` | Arch/Manjaro: use `pacman -Syu` instead of `pacman -Sy` |
+| `--mirror cn` | Download from mirrors reachable in mainland China |
 | `--no-color` | Disable colored output |
 | `-h`, `--help` | Show help |
 
 Every step reports `ok` / `--` / `FAILED` in a summary at the end, and the exit
 code is non-zero if any step failed.
+
+# Download mirrors
+
+GitHub can be slow or unreachable from some networks. `--mirror cn` switches
+every download the script makes:
+
+```bash
+curl -fsSL https://gitee.com/<user>/init/raw/main/init.sh | bash -s -- --mirror cn
+```
+
+| What | Default | `--mirror cn` |
+| --- | --- | --- |
+| Oh My Zsh installer + repo | github.com | `gitee.com/mirrors/oh-my-zsh` |
+| Miniforge3 installer | github.com | TUNA (`mirrors.tuna.tsinghua.edu.cn`) |
+| Plugin clones | github.com | through `GITHUB_PROXY` |
+
+`GITHUB_PROXY` is a prefix applied to `github.com` URLs (default with
+`--mirror cn`: `https://ghfast.top/`). Set it yourself to pick a different
+proxy, with or without `--mirror`:
+
+```bash
+GITHUB_PROXY=https://your.proxy/ ./init.sh
+```
+
+When a download fails and no mirror is configured, the script suggests
+`--mirror cn` rather than just reporting the error. System packages come from
+whatever repositories the machine is already configured with, and conda
+channels are left at their defaults.
 
 # What it writes to `~/.zshrc`
 

@@ -14,6 +14,16 @@ TTY_IN=0
 ASSUME_YES=0
 DRY_RUN=0
 
+# Download sources. MIRROR=cn swaps GitHub for mirrors reachable from mainland
+# China; GITHUB_PROXY (a prefix such as https://example.com/) overrides the
+# proxy used for github.com URLs and works independently of --mirror.
+MIRROR="${INIT_MIRROR:-none}"
+GITHUB_PROXY="${GITHUB_PROXY:-}"
+GITHUB_PROXY_DEFAULT="https://ghfast.top/"
+OMZ_INSTALL_URL="https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh"
+OMZ_REMOTE="https://github.com/ohmyzsh/ohmyzsh.git"
+MIRROR_HINT_SHOWN=0
+
 if [[ -t 0 ]]; then
   INTERACTIVE=1
 elif [[ -r /dev/tty ]] && { exec 3</dev/tty; } 2>/dev/null; then
@@ -129,6 +139,39 @@ fetch() {
     err "Neither curl nor wget found."
     return 1
   fi
+}
+
+# Rewrites a github.com URL to go through GITHUB_PROXY, if one is configured.
+gh_url() {
+  if [[ -n "$GITHUB_PROXY" ]]; then
+    printf '%s%s' "$GITHUB_PROXY" "$1"
+  else
+    printf '%s' "$1"
+  fi
+}
+
+# Applies the --mirror choice. Called once, after the arguments are parsed.
+apply_mirror() {
+  case "$MIRROR" in
+    cn)
+      [[ -n "$GITHUB_PROXY" ]] || GITHUB_PROXY="$GITHUB_PROXY_DEFAULT"
+      OMZ_INSTALL_URL="https://gitee.com/mirrors/oh-my-zsh/raw/master/tools/install.sh"
+      OMZ_REMOTE="https://gitee.com/mirrors/oh-my-zsh.git"
+      ;;
+    none) ;;
+    *)
+      err "Unknown mirror: $MIRROR (expected: cn, none)"
+      return 2
+      ;;
+  esac
+}
+
+# Printed once, when a download fails and no mirror is configured.
+mirror_hint() {
+  [[ "$MIRROR" == "cn" || -n "$GITHUB_PROXY" ]] && return 0
+  [[ "$MIRROR_HINT_SHOWN" -eq 1 ]] && return 0
+  MIRROR_HINT_SHOWN=1
+  warn "If GitHub is unreachable from this network, retry with: --mirror cn"
 }
 
 # Run a command with the user's terminal on stdin. Needed for anything that
@@ -393,16 +436,19 @@ install_ohmyzsh() {
   local installer
   make_temp ohmyzsh
   installer="$TMP_FILE"
-  if ! fetch "https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh" "$installer"; then
+  if ! fetch "$OMZ_INSTALL_URL" "$installer"; then
     drop_temp "$installer"
     err "Failed to download the Oh My Zsh installer."
+    mirror_hint
     STEP_DETAIL="download failed"
     return 1
   fi
 
-  if ! sh "$installer" --unattended </dev/null; then
+  # REMOTE tells the official installer which repository to clone from.
+  if ! REMOTE="$OMZ_REMOTE" sh "$installer" --unattended </dev/null; then
     drop_temp "$installer"
     err "The Oh My Zsh installer failed."
+    mirror_hint
     STEP_DETAIL="installer failed"
     return 1
   fi
@@ -460,7 +506,11 @@ install_miniforge() {
     arch="arm64"
   fi
 
-  url="https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-${os}-${arch}.sh"
+  if [[ "$MIRROR" == "cn" ]]; then
+    url="https://mirrors.tuna.tsinghua.edu.cn/github-release/conda-forge/miniforge/LatestRelease/Miniforge3-${os}-${arch}.sh"
+  else
+    url="$(gh_url "https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-${os}-${arch}.sh")"
+  fi
   make_temp miniforge3
   installer="$TMP_FILE"
 
@@ -468,6 +518,7 @@ install_miniforge() {
   if ! fetch "$url" "$installer"; then
     drop_temp "$installer"
     err "Failed to download Miniforge3 installer."
+    mirror_hint
     STEP_DETAIL="download failed"
     return 1
   fi
@@ -522,9 +573,10 @@ clone_plugin() {
 
   log "Installing plugin $name..."
   PENDING_DIR="$target"
-  if ! git clone --quiet --depth=1 "$repo" "$target" </dev/null; then
+  if ! git clone --quiet --depth=1 "$(gh_url "$repo")" "$target" </dev/null; then
     PENDING_DIR=""
     rm -rf "$target"
+    mirror_hint
     return 1
   fi
   PENDING_DIR=""
@@ -862,6 +914,9 @@ Options:
       --no-chsh      Do not change the default shell.
       --no-conda-init  Skip 'conda init zsh' after installing Miniforge3.
       --full-upgrade Arch/Manjaro: use 'pacman -Syu' instead of 'pacman -Sy'.
+      --mirror WHICH Download sources: 'cn' (Gitee + TUNA + a GitHub proxy,
+                     for mainland China) or 'none' (default, straight from
+                     GitHub).
       --no-color     Disable colored output.
   -h, --help         Show this help.
 
@@ -870,6 +925,9 @@ Environment (non-interactive runs):
   MINIFORGE_CONDA_INIT=0  same as --no-conda-init
   MINIFORGE_PREFIX=path   install prefix (default: ~/miniforge3)
   PACMAN_FULL_UPGRADE=1   same as --full-upgrade
+  INIT_MIRROR=cn          same as --mirror cn
+  GITHUB_PROXY=URL/       prefix for github.com downloads, e.g.
+                          https://ghfast.top/ (overrides the --mirror default)
   NO_COLOR=1              same as --no-color
 
 Piping the script into bash keeps prompts working: answers are read from
@@ -906,6 +964,12 @@ main() {
       --no-chsh) do_set_shell=0 ;;
       --no-conda-init) do_conda_init=0 ;;
       --full-upgrade) pacman_full_upgrade=1 ;;
+      --mirror)
+        shift
+        if [[ "$#" -eq 0 ]]; then err "--mirror needs a value (cn or none)"; return 2; fi
+        MIRROR="$1"
+        ;;
+      --mirror=*) MIRROR="${1#--mirror=}" ;;
       --no-color) NO_COLOR=1; setup_colors ;;
       -h|--help) usage; return 0 ;;
       *) err "Unknown option: $1"; echo; usage; return 2 ;;
@@ -922,6 +986,8 @@ main() {
   if [[ "${PACMAN_FULL_UPGRADE:-0}" == "1" ]]; then
     pacman_full_upgrade=1
   fi
+
+  apply_mirror || return 2
 
   if [[ "$do_uninstall" -eq 1 ]]; then
     echo "${C_BOLD}init.sh uninstall${C_RESET}"
@@ -966,8 +1032,15 @@ main() {
     return "$ustatus"
   fi
 
+  local source_note=""
+  if [[ "$MIRROR" != "none" ]]; then
+    source_note=" - mirror: $MIRROR"
+  elif [[ -n "$GITHUB_PROXY" ]]; then
+    source_note=" - github proxy: $GITHUB_PROXY"
+  fi
+
   echo "${C_BOLD}zsh / Oh My Zsh setup${C_RESET}"
-  echo "${C_DIM}$(uname -s) $(uname -m) - package manager: $(detect_pm)${C_RESET}"
+  echo "${C_DIM}$(uname -s) $(uname -m) - package manager: $(detect_pm)${source_note}${C_RESET}"
 
   local plugin_choice_all=1
 
