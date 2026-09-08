@@ -530,76 +530,90 @@ clone_plugin() {
   PENDING_DIR=""
 }
 
-# Replace every line matching `pattern` with `line`; a multi-line array value
-# (an opening "(" without ")" on the matched line) is consumed through its
-# closing ")". If nothing matches, insert `line` before the oh-my-zsh loading
-# line ("source ..." or ". ...") so it takes effect (appending after it would
-# be ignored); append if there is no such line. `file` must be a scratch copy,
-# not the live ~/.zshrc.
-upsert_zshrc_line() {
-  local pattern="$1"
-  local line="$2"
-  local file="$3"
-  local tmp
+# ------------------------------------------------------------------ zshrc --
+
+# init.sh owns exactly the lines between these markers. Everything outside
+# them belongs to the user and is only ever commented out (never deleted),
+# so `--uninstall` can put the file back the way it was.
+ZSHRC_BEGIN="# >>> init.sh managed block >>>"
+ZSHRC_END="# <<< init.sh managed block <<<"
+ZSHRC_DISABLED="#init.sh-disabled# "
+
+# Echoes the plugins= line inside the managed block, if there is one.
+managed_plugins_line() {
+  [[ -f "$1" ]] || return 0
+  awk -v b="$ZSHRC_BEGIN" -v e="$ZSHRC_END" '
+    index($0, b) == 1 { f = 1; next }
+    index($0, e) == 1 { f = 0 }
+    f && /^plugins=/ { print; exit }
+  ' "$1"
+}
+
+# write_managed_block <file> <plugins-line>
+# Rewrites the managed block in <file> (a scratch copy). The block replaces an
+# existing one in place, otherwise it is inserted before the line that loads
+# oh-my-zsh - settings after that line would have no effect - or at the top if
+# there is none. Conflicting ZSH_THEME=/plugins= lines elsewhere are commented
+# out so they cannot override the block. An empty <plugins-line> means "not
+# managing plugins this run": the user's own plugins= line is left alone.
+write_managed_block() {
+  local file="$1"
+  local plugins_line="$2"
+  local block tmp mode manage_plugins=0
+
+  make_temp zshrc-block
+  block="$TMP_FILE"
+  {
+    printf '%s\n' "$ZSHRC_BEGIN"
+    printf '%s\n' "# Managed by init.sh - re-running the script rewrites this block."
+    printf '%s\n' 'ZSH_THEME="ys"'
+    [[ -n "$plugins_line" ]] && printf '%s\n' "$plugins_line"
+    printf '%s\n' "$ZSHRC_END"
+  } > "$block"
+
+  [[ -n "$plugins_line" ]] && manage_plugins=1
+
+  if grep -Fq "$ZSHRC_BEGIN" "$file"; then
+    mode="replace"
+  elif grep -Eq '^[[:space:]]*(source|\.)[[:space:]].*oh-my-zsh\.sh' "$file"; then
+    mode="anchor"
+  else
+    mode="top"
+  fi
+
   make_temp zshrc-edit
   tmp="$TMP_FILE"
-
-  if grep -q "$pattern" "$file"; then
-    awk -v pat="$pattern" -v line="$line" '
-      skip { if ($0 ~ /\)/) skip = 0; next }
-      $0 ~ pat {
-        print line
-        if ($0 ~ /\(/ && $0 !~ /\)/) skip = 1
-        next
-      }
-      { print }
-    ' "$file" > "$tmp"
-  else
-    awk -v line="$line" '
-      !done && /^[[:space:]]*(source|\.)[[:space:]].*oh-my-zsh\.sh/ { print line; done = 1 }
-      { print }
-      END { if (!done) print line }
-    ' "$file" > "$tmp"
-  fi
+  awk -v blockfile="$block" -v mode="$mode" -v mp="$manage_plugins" \
+      -v bmark="$ZSHRC_BEGIN" -v emark="$ZSHRC_END" -v dis="$ZSHRC_DISABLED" '
+    function emit(   i) { for (i = 1; i <= nb; i++) print blk[i]; done = 1 }
+    BEGIN { nb = 0; while ((getline l < blockfile) > 0) blk[++nb] = l }
+    NR == 1 && mode == "top" { emit() }
+    index($0, bmark) == 1 { inb = 1; next }
+    inb { if (index($0, emark) == 1) { inb = 0; emit() } next }
+    skiparr { print dis $0; if ($0 ~ /\)/) skiparr = 0; next }
+    /^ZSH_THEME=/ { print dis $0; next }
+    mp == 1 && /^plugins=/ {
+      print dis $0
+      if ($0 ~ /\(/ && $0 !~ /\)/) skiparr = 1
+      next
+    }
+    mode == "anchor" && !done && /^[[:space:]]*(source|\.)[[:space:]].*oh-my-zsh\.sh/ { emit() }
+    { print }
+    END { if (!done) emit() }
+  ' "$file" > "$tmp"
 
   cat "$tmp" > "$file"
   drop_temp "$tmp"
+  drop_temp "$block"
 }
 
-# Usage: update_zshrc [plugin ...]
-# Always sets the theme; rewrites the plugins line only when at least one
-# plugin name is passed, so an empty selection never wipes an existing list.
-update_zshrc() {
+# commit_zshrc <candidate-file>
+# Installs a fully rendered candidate as ~/.zshrc: no-op when nothing changed,
+# otherwise back up first and only then replace. errexit is suppressed inside
+# these functions (callers test their status), so every write is checked.
+commit_zshrc() {
+  local work="$1"
   local zshrc="$HOME/.zshrc"
-  local theme_line='ZSH_THEME="ys"'
-  local plugins_line=""
-  STEP_DETAIL=""
-
-  if [[ "$#" -gt 0 ]]; then
-    plugins_line="plugins=($*)"
-  fi
-
-  local created=0
-  if [[ ! -f "$zshrc" ]]; then
-    log "Creating $zshrc"
-    if ! touch "$zshrc"; then
-      err "Cannot create $zshrc"
-      STEP_DETAIL="not writable"
-      return 1
-    fi
-    created=1
-  fi
-
-  # Edit a scratch copy so the live file is only touched once, below.
-  local work
-  make_temp zshrc
-  work="$TMP_FILE"
-  cp "$zshrc" "$work"
-
-  upsert_zshrc_line '^ZSH_THEME=' "$theme_line" "$work"
-  if [[ -n "$plugins_line" ]]; then
-    upsert_zshrc_line '^plugins=' "$plugins_line" "$work"
-  fi
 
   if cmp -s "$zshrc" "$work"; then
     drop_temp "$work"
@@ -608,10 +622,7 @@ update_zshrc() {
     return 0
   fi
 
-  # errexit is suppressed inside this function (the caller tests its status),
-  # so every write below is checked explicitly: a failed backup must never be
-  # followed by a modification of the real file.
-  if [[ "$created" -eq 0 ]]; then
+  if [[ -s "$zshrc" ]]; then
     local backup
     backup="$zshrc.bak.$(date +%Y%m%d%H%M%S)"
     if ! cp "$zshrc" "$backup"; then
@@ -656,6 +667,106 @@ update_zshrc() {
   fi
 
   log "Updated $zshrc"
+}
+
+# Usage: update_zshrc [plugin ...]
+# With no plugin arguments the plugins line is left as it is, so declining
+# every plugin never wipes a list the user already had.
+update_zshrc() {
+  local zshrc="$HOME/.zshrc"
+  local plugins_line=""
+  local work
+  STEP_DETAIL=""
+
+  if [[ "$#" -gt 0 ]]; then
+    plugins_line="plugins=($*)"
+  else
+    plugins_line="$(managed_plugins_line "$zshrc")"
+  fi
+
+  if [[ ! -f "$zshrc" ]]; then
+    log "Creating $zshrc"
+    if ! touch "$zshrc"; then
+      err "Cannot create $zshrc"
+      STEP_DETAIL="not writable"
+      return 1
+    fi
+  fi
+
+  make_temp zshrc
+  work="$TMP_FILE"
+  if [[ -s "$zshrc" ]]; then
+    cp "$zshrc" "$work"
+  else
+    # A block on its own would never be read: seed the two lines that make a
+    # new ~/.zshrc actually load oh-my-zsh, and let the block land between them.
+    {
+      printf '%s\n' 'export ZSH="$HOME/.oh-my-zsh"'
+      printf '%s\n' 'source $ZSH/oh-my-zsh.sh'
+    } > "$work"
+  fi
+
+  write_managed_block "$work" "$plugins_line"
+
+  if ! grep -Eq '^[[:space:]]*(source|\.)[[:space:]].*oh-my-zsh\.sh' "$work"; then
+    warn "$zshrc never loads oh-my-zsh; the theme and plugins will not apply."
+    warn "Add this line after the managed block: source \$ZSH/oh-my-zsh.sh"
+  fi
+
+  commit_zshrc "$work"
+}
+
+# Removes the managed block and restores every line the script commented out.
+uninstall_zshrc() {
+  local zshrc="$HOME/.zshrc"
+  local work
+  STEP_DETAIL=""
+
+  if [[ ! -f "$zshrc" ]]; then
+    log "No $zshrc to clean."
+    STEP_DETAIL="no ~/.zshrc"
+    return 0
+  fi
+
+  if ! grep -Fq "$ZSHRC_BEGIN" "$zshrc" && ! grep -Fq "$ZSHRC_DISABLED" "$zshrc"; then
+    log "$zshrc contains nothing from init.sh."
+    STEP_DETAIL="nothing to remove"
+    return 0
+  fi
+
+  make_temp zshrc
+  work="$TMP_FILE"
+  awk -v bmark="$ZSHRC_BEGIN" -v emark="$ZSHRC_END" -v dis="$ZSHRC_DISABLED" '
+    index($0, bmark) == 1 { inb = 1; next }
+    inb { if (index($0, emark) == 1) inb = 0; next }
+    index($0, dis) == 1 { print substr($0, length(dis) + 1); next }
+    { print }
+  ' "$zshrc" > "$work"
+
+  commit_zshrc "$work"
+}
+
+# Removes the plugin clones this script creates (never anything else).
+uninstall_plugins() {
+  local zsh_custom="${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}"
+  local i name repo target removed=0
+
+  for i in "${!PLUGIN_NAMES[@]}"; do
+    name="${PLUGIN_NAMES[$i]}"
+    repo="${PLUGIN_REPOS[$i]}"
+    [[ -n "$repo" ]] || continue
+    target="$zsh_custom/plugins/$name"
+    if [[ -d "$target/.git" ]]; then
+      log "Removing $target"
+      rm -rf "$target" && removed=$((removed + 1))
+    fi
+  done
+
+  if [[ "$removed" -eq 0 ]]; then
+    STEP_DETAIL="none found"
+  else
+    STEP_DETAIL="$removed removed"
+  fi
 }
 
 set_default_shell() {
@@ -740,6 +851,8 @@ Usage:
 Options:
   -y, --yes          Accept every default; never prompt.
   -n, --dry-run      Show what would be done, change nothing.
+      --uninstall    Remove the init.sh block from ~/.zshrc, restore the lines
+                     it commented out, and delete the plugins it cloned.
       --miniforge    Install Miniforge3 (off by default).
       --no-miniforge Do not install Miniforge3.
       --no-packages  Skip the system package install.
@@ -774,6 +887,7 @@ main() {
   local do_conda_init=1
   local pacman_full_upgrade=0
   local miniforge_explicit=0
+  local do_uninstall=0
   local plugins_skip_reason="not selected"
   local zshrc_skip_reason="not selected"
   local selected_plugins=()
@@ -782,6 +896,7 @@ main() {
     case "$1" in
       -y|--yes) ASSUME_YES=1 ;;
       -n|--dry-run) DRY_RUN=1 ;;
+      --uninstall) do_uninstall=1 ;;
       --miniforge) do_install_miniforge=1; miniforge_explicit=1 ;;
       --no-miniforge) do_install_miniforge=0; miniforge_explicit=1 ;;
       --no-packages) do_install_pkgs=0 ;;
@@ -806,6 +921,49 @@ main() {
   fi
   if [[ "${PACMAN_FULL_UPGRADE:-0}" == "1" ]]; then
     pacman_full_upgrade=1
+  fi
+
+  if [[ "$do_uninstall" -eq 1 ]]; then
+    echo "${C_BOLD}init.sh uninstall${C_RESET}"
+    echo
+    echo "${C_BOLD}Plan${C_RESET}"
+    log "remove the managed block from ~/.zshrc"
+    log "restore the lines init.sh commented out"
+    log "remove the plugin clones init.sh created"
+    echo
+    log "${C_DIM}left alone: Oh My Zsh, Miniforge3, installed packages, default shell${C_RESET}"
+
+    if [[ "$DRY_RUN" -eq 1 ]]; then
+      echo
+      info "Dry run: nothing was changed."
+      return 0
+    fi
+    if [[ "$INTERACTIVE" -eq 1 && "$ASSUME_YES" -ne 1 ]]; then
+      echo
+      confirm "Proceed?" 1 || { echo "Nothing was changed."; return 0; }
+    fi
+
+    STEP_TOTAL=2
+    step_header "~/.zshrc"
+    if uninstall_zshrc; then
+      record_step "~/.zshrc" ok "$STEP_DETAIL"
+    else
+      record_step "~/.zshrc" fail "$STEP_DETAIL"
+    fi
+    step_header "Plugins"
+    if uninstall_plugins; then
+      record_step "Plugins" ok "$STEP_DETAIL"
+    else
+      record_step "Plugins" fail "$STEP_DETAIL"
+    fi
+
+    local ustatus=0
+    print_summary || ustatus=1
+    info "To finish removing things this script installed:"
+    log "Oh My Zsh:  uninstall_oh_my_zsh"
+    log "Miniforge3: rm -rf ${MINIFORGE_PREFIX:-$HOME/miniforge3}"
+    log "shell:      chsh -s /bin/bash"
+    return "$ustatus"
   fi
 
   echo "${C_BOLD}zsh / Oh My Zsh setup${C_RESET}"

@@ -45,6 +45,7 @@ Or clone and run it locally:
 | --- | --- |
 | `-y`, `--yes` | Accept every default; never prompt |
 | `-n`, `--dry-run` | Print the plan, change nothing |
+| `--uninstall` | Undo the `~/.zshrc` changes and remove the cloned plugins |
 | `--miniforge` / `--no-miniforge` | Install Miniforge3 (off by default) |
 | `--no-packages` | Skip the system package install |
 | `--no-omz` | Skip the Oh My Zsh install |
@@ -58,6 +59,48 @@ Or clone and run it locally:
 
 Every step reports `ok` / `--` / `FAILED` in a summary at the end, and the exit
 code is non-zero if any step failed.
+
+# What it writes to `~/.zshrc`
+
+Everything the script owns lives in one block:
+
+```zsh
+export ZSH="$HOME/.oh-my-zsh"
+# >>> init.sh managed block >>>
+# Managed by init.sh - re-running the script rewrites this block.
+ZSH_THEME="ys"
+plugins=(git z zsh-autosuggestions conda-zsh-completion extract zsh-syntax-highlighting)
+# <<< init.sh managed block <<<
+source $ZSH/oh-my-zsh.sh
+```
+
+- The block is inserted before the line that loads oh-my-zsh, because settings
+  after that line have no effect. A new or empty `~/.zshrc` is seeded with the
+  two lines above so it actually works; if an existing file never loads
+  oh-my-zsh, the script says so instead of writing settings that do nothing.
+- A `ZSH_THEME=`/`plugins=` line of your own outside the block is **commented
+  out**, never deleted, so it cannot override the block and can be restored:
+
+  ```zsh
+  #init.sh-disabled# ZSH_THEME="robbyrussell"
+  ```
+
+- Re-running rewrites the block in place. Nothing else in the file moves, and
+  a run that changes nothing writes nothing (and makes no backup).
+- Declining every plugin leaves the existing plugins line alone rather than
+  replacing it with an empty list.
+
+## Undo
+
+```bash
+./init.sh --uninstall
+```
+
+Removes the block, uncomments every `#init.sh-disabled#` line, and deletes the
+plugin clones the script created (other plugin directories are left alone).
+Running it on a `~/.zshrc` the script has touched restores the file
+byte-for-byte. Oh My Zsh, Miniforge3, installed packages and the default shell
+are left in place; the command prints how to undo those yourself.
 
 # Leaves nothing behind
 
@@ -79,18 +122,15 @@ code is non-zero if any step failed.
 - Install Oh My Zsh
 - Optional Miniforge3 install (default: No)
 - Install Zsh plugins (a plugin that fails to clone is skipped and not added to `plugins=`)
-- Update `~/.zshrc` with theme and plugins
+- Update `~/.zshrc` with theme and plugins, in a managed block
+  (see [What it writes to `~/.zshrc`](#what-it-writes-to-zshrc))
   - Skipped entirely (with a warning) if Oh My Zsh is not installed, so no
     inert config lines or orphan plugin clones are left behind
-  - If the theme/plugins lines are missing, they are inserted **before** the
-    `source`/`.` line that loads oh-my-zsh so they take effect; multi-line
-    `plugins=( ... )` blocks are replaced whole
-  - If no plugins were selected, an existing `plugins=(...)` line is left
-    unchanged (never overwritten with an empty list)
   - When the content actually changes, the old file is first backed up to
     `~/.zshrc.bak.<timestamp>`; re-runs that change nothing create no backup
   - A symlinked `~/.zshrc` (dotfile managers) is written through the link;
     a regular file is replaced atomically
+  - Reversible with `--uninstall`
 - Optionally set zsh as the default shell
   - Adds the zsh path to `/etc/shells` if missing (with root/sudo; prompts for
     sudo here if the package-install step was skipped earlier)
