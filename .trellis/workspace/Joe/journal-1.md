@@ -38,3 +38,36 @@ Replaced the imperative init.sh bootstrap with a rootless mise.toml configuratio
 ### Next Steps
 
 - None - task complete
+
+
+## Session 2: Complete bilingual bootstrap documentation
+
+**Date**: 2026-09-14
+**Task**: Complete bilingual bootstrap documentation
+**Branch**: `main`
+
+### Summary
+
+Rewrote README with mirrored English and Simplified Chinese tutorials, mainland-China proxy/TUNA guidance, rootless and Conda safety boundaries; updated fantasticjoe/init GitHub description and topics with gh; archived docs-bilingual-github task. mise binary was unavailable for native mise checks; shell, TOML, Markdown, and link checks passed.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `784c5f7` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
