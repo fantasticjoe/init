@@ -1,244 +1,174 @@
 # init
-![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
 
-Copyright (c) 2026 Zhouyue Zhu
+Rootless-first machine bootstrap for bioinformatics and computational biology
+development on macOS and Linux. [mise](https://mise.jdx.dev/) is the single
+entry point for user-owned tools, shell configuration, repositories, and setup
+tasks; it never receives permission to elevate privileges from this project.
 
-One-shot setup script for a new server: installs zsh, Oh My Zsh, and a curated
-plugin set, then updates `~/.zshrc`. Runs straight from a pipe, asks before it
-changes anything, and leaves no temp files behind.
+## Quick start
 
-# Usage
-
-One-liner, nothing to download first:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/<user>/init/main/init.sh | bash
-```
-
-It still asks before doing anything: stdin carries the script in that mode, so
-prompts are read from `/dev/tty`. You get a short menu:
-
-```
-  1) Quick setup   recommended defaults
-  2) Custom        choose each step
-  3) Quit
-```
-
-Then it prints the plan and asks once more before touching the machine.
-
-Fully unattended (CI, cloud-init, Dockerfile):
+The host must already provide `curl`, `git`, and a working POSIX user
+environment. Review this repository and preview the plan before applying it:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/<user>/init/main/init.sh | bash -s -- --yes
+curl https://mise.run | sh
+
+~/.local/bin/mise bootstrap \
+  --from https://github.com/fantasticjoe/init.git \
+  --dry-run
+
+~/.local/bin/mise bootstrap \
+  --from https://github.com/fantasticjoe/init.git
 ```
 
-With no terminal at all, every step takes its default without prompting.
-Or clone and run it locally:
+The first run may ask for confirmation. Add `--yes` only after reviewing the
+dry run when using bootstrap from a non-interactive session.
+
+`mise` checks out this project under `$MISE_DATA_DIR/bootstrap-repo` by
+default. The legacy `init.sh` URL remains available as a small compatibility
+wrapper: it installs mise when needed, then runs the same `bootstrap --from`
+command. It does not install system packages itself or edit shell files.
+
+## Existing `.zshrc` files
+
+The repository manages `~/.zshrc` as a symlink to `dotfiles/zshrc`. mise
+refuses to replace an existing regular file or an unrelated symlink. This is
+intentional: bootstrap does not silently discard existing configuration.
+
+Back up the existing path under a new name, then explicitly allow the managed
+link when you are ready:
 
 ```bash
-./init.sh --dry-run
+mv ~/.zshrc ~/.zshrc.before-init
+mise bootstrap \
+  --from https://github.com/fantasticjoe/init.git \
+  --force-dotfiles
 ```
 
-## Options
+Choose a backup name that does not already exist. Restore that backup manually
+if you decide not to use the managed configuration.
 
-| Option | Effect |
+## Architecture
+
+The ownership boundary is deliberate:
+
+| Layer | Responsibility |
 | --- | --- |
-| `-y`, `--yes` | Accept every default; never prompt |
-| `-n`, `--dry-run` | Print the plan, change nothing |
-| `--uninstall` | Undo the `~/.zshrc` changes and remove the cloned plugins |
-| `--miniforge` / `--no-miniforge` | Install Miniforge3 (off by default) |
-| `--no-packages` | Skip the system package install |
-| `--no-omz` | Skip the Oh My Zsh install |
-| `--no-plugins` | Skip the plugin install |
-| `--no-zshrc` | Do not touch `~/.zshrc` |
-| `--no-chsh` | Do not change the default shell |
-| `--no-conda-init` | Skip `conda init zsh` after installing Miniforge3 |
-| `--full-upgrade` | Arch/Manjaro: use `pacman -Syu` instead of `pacman -Sy` |
-| `--mirror cn` | Download from mirrors reachable in mainland China |
-| `--no-color` | Disable colored output |
-| `-h`, `--help` | Show help |
+| OS / administrator | Kernel, drivers, filesystems, networking, security, shared libraries, and prerequisite system packages |
+| mise / user | Dotfiles, Oh My Zsh, Zsh plugins, CLI tools, language runtimes, repositories, and bootstrap tasks |
+| Miniforge / Conda | Scientific and bioinformatics environments |
+| Rootless containers | Reproducible pipelines and isolated services where the host supports them |
 
-Every step reports `ok` / `--` / `FAILED` in a summary at the end, and the exit
-code is non-zero if any step failed.
+The mise configuration sets `system_packages.sudo = false`. It declares only
+the Linux prerequisites `zsh`, `git`, `curl`, and `ca-certificates` for apt,
+dnf, and pacman. When one is missing and needs administrator access, mise
+reports the command to run; it does not elevate. Ask the system administrator
+to install it, then rerun bootstrap.
 
-# Download mirrors
+Ordinary development tools are installed in user space through `[tools]`:
+Node.js LTS, stable Rust, Go, uv, jq, yq, ripgrep, fd, fzf, and bat. No
+mise-managed Python replaces the scientific Conda workflow.
 
-GitHub can be slow or unreachable from some networks. `--mirror cn` switches
-every download the script makes:
+The configuration deliberately does not manage the login shell. mise's login
+shell resource may append an unlisted shell to `/etc/shells`, which conflicts
+with this project's no-system-file rule. If your site permits it and zsh is
+already listed in `/etc/shells`, change it yourself:
 
 ```bash
-curl -fsSL https://gitee.com/<user>/init/raw/main/init.sh | bash -s -- --mirror cn
+chsh -s "$(command -v zsh)"
 ```
 
-| What | Default | `--mirror cn` |
-| --- | --- | --- |
-| Oh My Zsh installer + repo | github.com | `gitee.com/mirrors/oh-my-zsh` |
-| Miniforge3 installer | github.com | TUNA (`mirrors.tuna.tsinghua.edu.cn`) |
-| Plugin clones | github.com | through `GITHUB_PROXY` |
+Bootstrap remains fully useful when an HPC site disables `chsh`.
 
-`GITHUB_PROXY` is a prefix applied to `github.com` URLs (default with
-`--mirror cn`: `https://ghfast.top/`). Set it yourself to pick a different
-proxy, with or without `--mirror`:
+## Supported systems
+
+- macOS on Intel (`x86_64`) and Apple Silicon (`arm64`)
+- Linux on `x86_64` and `aarch64`, including Ubuntu workstations, servers,
+  and HPC/login nodes with the required host prerequisites
+
+The Linux package declarations cover apt, dnf, and pacman hosts. Other Linux
+distributions can still use the user-space parts after an administrator
+provides `zsh`, `git`, `curl`, and trusted CA certificates.
+
+This project does not install Docker or configure containers. Rootless Podman
+is a suitable future workstation/server layer; Apptainer or Singularity is
+often the site-managed choice on HPC. Do not assume rootless container storage
+works on NFS, Lustre, or GPFS home directories; follow local storage policy.
+
+## Miniforge
+
+Bootstrap installs the official Miniforge release at `~/miniforge3`. The
+installer supports Linux `x86_64`/`aarch64` and macOS `x86_64`/`arm64`, verifies
+that `~/miniforge3/bin/conda` is executable, and refuses to overwrite an
+incomplete prefix. Move an incomplete installation aside or repair it before
+rerunning bootstrap.
+
+The bootstrap task always applies:
 
 ```bash
-GITHUB_PROXY=https://your.proxy/ ./init.sh
+conda config --set auto_activate_base false
 ```
 
-When a download fails and no mirror is configured, the script suggests
-`--mirror cn` rather than just reporting the error. System packages come from
-whatever repositories the machine is already configured with, and conda
-channels are left at their defaults.
+The managed zshrc sources `~/miniforge3/etc/profile.d/conda.sh` directly. It
+does not run `conda init`, so Conda never rewrites the file. The `conda` command
+and `conda activate ENV` are available after opening a new zsh session, while
+the base environment remains inactive by default.
 
-# What it writes to `~/.zshrc`
+Use mise and uv for ordinary Python utilities. Keep Scanpy, scvi-tools,
+PyTorch/CUDA, Snakemake, Bioconda-heavy stacks, and project scientific
+environments in Miniforge. Use containers where pipeline-level reproducibility
+requires them.
 
-Everything the script owns lives in one block:
+## Idempotency and repository safety
 
-```zsh
-export ZSH="$HOME/.oh-my-zsh"
-# >>> init.sh managed block >>>
-# Managed by init.sh - re-running the script rewrites this block.
-ZSH_THEME="ys"
-plugins=(git z zsh-autosuggestions conda-zsh-completion extract zsh-syntax-highlighting)
-# <<< init.sh managed block <<<
-source $ZSH/oh-my-zsh.sh
-```
+Repeated `mise bootstrap` runs converge on the declared state. Existing valid
+Git checkouts and Miniforge installations are reused; the zshrc is a single
+managed symlink; and the Conda setting is idempotent. mise refuses dirty Git
+repositories, mismatched origins, non-Git repository targets, and dotfile
+conflicts instead of resetting or deleting them.
 
-- The block is inserted before the line that loads oh-my-zsh, because settings
-  after that line have no effect. A new or empty `~/.zshrc` is seeded with the
-  two lines above so it actually works; if an existing file never loads
-  oh-my-zsh, the script says so instead of writing settings that do nothing.
-- A `ZSH_THEME=`/`plugins=` line of your own outside the block is **commented
-  out**, never deleted, so it cannot override the block and can be restored:
+Routine reruns do not update existing Oh My Zsh or plugin checkouts. Use the
+explicit update workflow below; it only accepts clean, fast-forward updates.
 
-  ```zsh
-  #init.sh-disabled# ZSH_THEME="robbyrussell"
-  ```
+## Updating
 
-- Re-running rewrites the block in place. Nothing else in the file moves, and
-  a run that changes nothing writes nothing (and makes no backup).
-- Declining every plugin leaves the existing plugins line alone rather than
-  replacing it with an empty list.
-
-## Undo
+Refresh the bootstrap project and declared repositories, then converge again:
 
 ```bash
-./init.sh --uninstall
+mise bootstrap \
+  --from https://github.com/fantasticjoe/init.git \
+  --update
 ```
 
-Removes the block, uncomments every `#init.sh-disabled#` line, and deletes the
-plugin clones the script created (other plugin directories are left alone).
-Running it on a `~/.zshrc` the script has touched restores the file
-byte-for-byte. Oh My Zsh, Miniforge3, installed packages and the default shell
-are left in place; the command prints how to undo those yourself.
+If a managed repository is dirty, preserve or commit the changes before
+updating. mise will not reset it. Preview an update with `--dry-run` when the
+machine has local customization.
 
-# Leaves nothing behind
+## Troubleshooting
 
-- Downloaded installers go to a temp file that is removed on success, on
-  failure, and on `Ctrl-C` (`EXIT`/`INT`/`TERM` traps).
-- An interrupted Miniforge3 install or plugin clone has its half-written
-  directory removed, so the next run retries cleanly instead of treating the
-  leftovers as "already installed".
-- `~/.zshrc` is only rewritten when the content actually changes, so re-runs
-  do not pile up backups.
-- Child processes run with stdin detached, so under `curl | bash` nothing can
-  consume the script itself; commands that legitimately need to prompt (sudo,
-  chsh) are given the terminal explicitly.
+Inspect the complete declarative state and the active tool versions:
 
-# Features
+```bash
+mise doctor
+mise ls --current
+mise bootstrap status
+mise run doctor
+~/miniforge3/bin/conda info
+```
 
-- Install system packages: zsh, git, curl, wget, ca-certificates
-  (on FreeBSD the CA package is `ca_root_nss`; on MacPorts it is `curl-ca-bundle`)
-- Install Oh My Zsh
-- Optional Miniforge3 install (default: No)
-- Install Zsh plugins (a plugin that fails to clone is skipped and not added to `plugins=`)
-- Update `~/.zshrc` with theme and plugins, in a managed block
-  (see [What it writes to `~/.zshrc`](#what-it-writes-to-zshrc))
-  - Skipped entirely (with a warning) if Oh My Zsh is not installed, so no
-    inert config lines or orphan plugin clones are left behind
-  - When the content actually changes, the old file is first backed up to
-    `~/.zshrc.bak.<timestamp>`; re-runs that change nothing create no backup
-  - A symlinked `~/.zshrc` (dotfile managers) is written through the link;
-    a regular file is replaced atomically
-  - Reversible with `--uninstall`
-- Optionally set zsh as the default shell
-  - Adds the zsh path to `/etc/shells` if missing (with root/sudo; prompts for
-    sudo here if the package-install step was skipped earlier)
-  - In non-interactive sessions `chsh` is skipped for non-root users (it would
-    need a password prompt); the manual command is printed instead
+Useful narrower checks include:
 
-# Plugins
+```bash
+mise bootstrap packages status --missing
+mise bootstrap repos status
+mise bootstrap dotfiles status
+```
 
-In `plugins=(...)` order:
+Missing system packages are an administrator boundary, not a reason to rerun
+bootstrap with elevated privileges. On an HPC system, site policy may also
+prevent changing the login shell or using external networks; the administrator
+must provide prerequisites or an approved mirror/cache.
 
-- git
-- z
-- zsh-autosuggestions
-- conda-zsh-completion
-- extract
-- zsh-syntax-highlighting
-
-Note: `zsh-syntax-highlighting` is placed last in the plugin list to avoid rendering issues.
-
-# Permissions
-
-- Root: installs system packages directly.
-- Non-root sudoer: prompts for sudo password and installs system packages.
-- Non-root non-sudoer: skips system package install and continues with user-space steps.
-
-# Supported package managers
-
-- apt-get
-- dnf
-- yum
-- pacman
-- apk
-- zypper
-- pkg (FreeBSD)
-- port (MacPorts)
-- brew (Homebrew)
-
-# Supported systems
-
-- macOS (Homebrew or MacPorts)
-- Linux (common distros):
-- Ubuntu / Debian (apt-get)
-- CentOS / RHEL / Rocky / AlmaLinux (yum)
-- Fedora (dnf)
-- Arch / Manjaro (pacman)
-- Alpine (apk)
-- openSUSE (zypper)
-
-Notes:
-- FreeBSD is supported for package install via `pkg`, but Miniforge3 is not available on FreeBSD
-- Arch/Manjaro uses `pacman -Sy` (no full upgrade) by default
-- Opt into `pacman -Syu` (full upgrade) with `--full-upgrade`, `PACMAN_FULL_UPGRADE=1`, or the custom-setup prompt
-
-# CPU architectures
-
-- x86_64 / amd64
-- arm64 / aarch64
-
-# Miniforge3
-
-- Default install path: `~/miniforge3`
-- Override with `MINIFORGE_PREFIX=/your/path`
-- After install, the script can run `conda init zsh` (default: Yes in interactive mode)
-
-Non-interactive overrides:
-
-- `MINIFORGE_INSTALL=1` to enable Miniforge3 install
-- `MINIFORGE_CONDA_INIT=0` to skip `conda init zsh`
-- `PACMAN_FULL_UPGRADE=1` to allow `pacman -Syu` on Arch/Manjaro
-
-# Safety notes
-
-- System package installs require root/sudo; if not available, the script skips that step and continues user-space setup.
-- Each optional step degrades gracefully: a failure (network, missing tool, unsupported OS) is reported and the remaining steps still run.
-- Interrupted installs are detected instead of silently reused: a Miniforge prefix without `bin/conda`, or a plugin directory that is not a git clone, produces an error telling you what to remove before re-running.
-- On Debian/Ubuntu, `DEBIAN_FRONTEND=noninteractive` is passed via `env`; hardened sudoers configs that whitelist only `apt-get` may reject this — run the script as root in that case.
-- `~/.zshrc` is backed up to `~/.zshrc.bak.<timestamp>` before it is modified (no backup when a re-run changes nothing).
-- Remote installs (Oh My Zsh, Miniforge3, plugins) are fetched from official sources; review or pin versions if you need stricter supply-chain controls.
-
-# License
+## License
 
 MIT. See `LICENSE`.

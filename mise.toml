@@ -1,0 +1,45 @@
+[settings]
+system_packages.sudo = false
+
+[bootstrap.packages]
+"apt:zsh" = { os = "linux" }
+"apt:git" = { os = "linux" }
+"apt:curl" = { os = "linux" }
+"apt:ca-certificates" = { os = "linux" }
+"dnf:zsh" = { os = "linux" }
+"dnf:git" = { os = "linux" }
+"dnf:curl" = { os = "linux" }
+"dnf:ca-certificates" = { os = "linux" }
+"pacman:zsh" = { os = "linux" }
+"pacman:git" = { os = "linux" }
+"pacman:curl" = { os = "linux" }
+"pacman:ca-certificates" = { os = "linux" }
+
+[bootstrap.repos]
+"~/.oh-my-zsh" = { url = "https://github.com/ohmyzsh/ohmyzsh.git" }
+"~/.oh-my-zsh/custom/plugins/zsh-autosuggestions" = { url = "https://github.com/zsh-users/zsh-autosuggestions.git" }
+"~/.oh-my-zsh/custom/plugins/conda-zsh-completion" = { url = "https://github.com/conda-incubator/conda-zsh-completion.git" }
+"~/.oh-my-zsh/custom/plugins/zsh-syntax-highlighting" = { url = "https://github.com/zsh-users/zsh-syntax-highlighting.git" }
+
+[dotfiles]
+"~/.zshrc" = { source = "dotfiles/zshrc", mode = "symlink" }
+
+[tools]
+uv = "latest"
+node = "lts"
+rust = "stable"
+go = "latest"
+jq = "latest"
+yq = "latest"
+ripgrep = "latest"
+fd = "latest"
+fzf = "latest"
+bat = "latest"
+
+[tasks.bootstrap]
+description = "Install and configure the rootless Miniforge base"
+run = "./scripts/install-miniforge.sh"
+
+[tasks.doctor]
+description = "Check the user-space bootstrap installation"
+run = "./scripts/doctor.sh"
