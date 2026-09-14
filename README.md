@@ -148,6 +148,40 @@ The existing `.zshrc` and repository safety checks still apply. For example,
 an existing unrelated `.zshrc` or a checkout with the wrong Git origin will
 still stop the selected run instead of being overwritten.
 
+### How `mise.toml` is organized
+
+`mise.toml` is the installation plan. The full `mise bootstrap` command reads
+these sections and converges the machine toward the declared state:
+
+| Section | What it controls | This project declares |
+| --- | --- | --- |
+| `[settings]` | Global mise behavior | `system_packages.sudo = false`, so missing system packages are reported instead of installed with `sudo` |
+| `[bootstrap.packages]` | Host package-manager prerequisites | `zsh`, `git`, `curl`, and CA certificates for Linux `apt`, `dnf`, and `pacman` |
+| `[bootstrap.repos]` | Git repositories cloned into user-owned paths | Oh My Zsh plus `zsh-autosuggestions`, `conda-zsh-completion`, and `zsh-syntax-highlighting` |
+| `[dotfiles]` | Files linked or copied into your home directory | `~/.zshrc` links to this repository's `dotfiles/zshrc` |
+| `[tools]` | User-space tools managed by mise | Node.js LTS, stable Rust, Go, uv, jq, yq, ripgrep, fd, fzf, and bat |
+| `[tasks.*]` | Repeatable project commands | `bootstrap` installs/configures Miniforge; `doctor` checks the result |
+
+The section names also explain the selective commands: `--only packages` reads
+`[bootstrap.packages]`, `--only repos` reads `[bootstrap.repos]`,
+`--only dotfiles` reads `[dotfiles]`, `--only tools` reads `[tools]`, and `--only task`
+runs the configured bootstrap task. The `doctor` task is manual:
+
+```bash
+mise run doctor
+```
+
+There are two different commands with the word "bootstrap":
+
+- `mise bootstrap` is mise's built-in workflow for packages, repositories,
+  dotfiles, tools, and the bootstrap task.
+- `mise run bootstrap` runs this project's `[tasks.bootstrap]` task only, which
+  installs/configures Miniforge. It does not perform the complete workflow.
+
+The complete declarative source is [`mise.toml`](mise.toml). The shell content
+it links is [`dotfiles/zshrc`](dotfiles/zshrc); the task implementations are in
+[`scripts/`](scripts/).
+
 ### 7. If you already have `~/.zshrc`
 
 Bootstrap will not overwrite a regular file or an unrelated symlink. Back it up
@@ -440,6 +474,39 @@ mise bootstrap \
 
 已有 `.zshrc` 和 Git 仓库的安全检查仍然有效。例如，已有的无关 `.zshrc`，或远端地址
 不匹配的 checkout，仍会让所选阶段停止，不会被静默覆盖。
+
+### `mise.toml` 每一部分的作用
+
+`mise.toml` 就是安装计划。完整的 `mise bootstrap` 会读取下面这些部分，并把电脑
+逐步调整到声明的状态：
+
+| 部分 | 控制什么 | 本项目中的内容 |
+| --- | --- | --- |
+| `[settings]` | mise 的全局行为 | `system_packages.sudo = false`，缺少系统包时只提示，不会调用 `sudo` |
+| `[bootstrap.packages]` | 系统包管理器的前置依赖 | 为 Linux 的 `apt`、`dnf`、`pacman` 声明 `zsh`、`git`、`curl` 和 CA 证书 |
+| `[bootstrap.repos]` | 克隆到用户目录的 Git 仓库 | Oh My Zsh，以及 `zsh-autosuggestions`、`conda-zsh-completion`、`zsh-syntax-highlighting` |
+| `[dotfiles]` | 链接或复制到 home 目录的文件 | 把 `~/.zshrc` 链接到本仓库的 `dotfiles/zshrc` |
+| `[tools]` | 由 mise 管理的用户空间工具 | Node.js LTS、稳定版 Rust、Go、uv、jq、yq、ripgrep、fd、fzf 和 bat |
+| `[tasks.*]` | 可以重复运行的项目命令 | `bootstrap` 安装并配置 Miniforge；`doctor` 检查安装结果 |
+
+这些部分也对应前面的单独安装命令：`--only packages` 读取
+`[bootstrap.packages]`，`--only repos` 读取 `[bootstrap.repos]`，`--only
+dotfiles` 读取 `[dotfiles]`，`--only tools` 读取 `[tools]`，`--only task`
+运行配置的 bootstrap 任务。`doctor` 需要手动运行：
+
+```bash
+mise run doctor
+```
+
+这里有两个都带有 “bootstrap” 的命令，作用不同：
+
+- `mise bootstrap` 是 mise 内置的完整流程，会处理系统包、仓库、dotfiles、工具和
+  bootstrap 任务。
+- `mise run bootstrap` 只运行本项目 `[tasks.bootstrap]` 任务，也就是安装/配置
+  Miniforge；它不会执行完整流程。
+
+完整配置见 [`mise.toml`](mise.toml)。它链接的 shell 配置见
+[`dotfiles/zshrc`](dotfiles/zshrc)，任务脚本见 [`scripts/`](scripts/)。
 
 ### 7. 已经有 `.zshrc` 怎么办
 
