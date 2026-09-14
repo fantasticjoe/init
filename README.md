@@ -109,6 +109,45 @@ It does **not** change your login shell, edit `/etc/shells`, install Docker, or
 modify other system files. On Linux, missing `zsh`, `git`, `curl`, or CA
 certificates are reported for an administrator to install.
 
+### Optional: install only selected parts
+
+You do not have to run the full bootstrap. `--only` selects bootstrap stages;
+it does not select one individual repository or tool. Preview first:
+
+```bash
+mise bootstrap \
+  --from https://github.com/fantasticjoe/init.git \
+  --only packages,repos,dotfiles \
+  --dry-run
+```
+
+For a complete Zsh setup, apply that same command without `--dry-run`:
+
+```bash
+mise bootstrap \
+  --from https://github.com/fantasticjoe/init.git \
+  --only packages,repos,dotfiles
+```
+
+This installs Linux prerequisites when needed, checks out Oh My Zsh and the
+three configured plugins, and creates the managed `~/.zshrc` symlink. It does
+not install mise-managed tools or Miniforge. If those prerequisites are already
+available, `--only repos,dotfiles` is enough.
+
+Other useful selections are:
+
+| Goal | `--only` value |
+| --- | --- |
+| Linux prerequisites | `packages` |
+| Oh My Zsh and plugins | `repos` |
+| Managed `~/.zshrc` link | `dotfiles` |
+| mise tools such as Node.js and Rust | `tools` |
+| Miniforge task | `task` |
+
+The existing `.zshrc` and repository safety checks still apply. For example,
+an existing unrelated `.zshrc` or a checkout with the wrong Git origin will
+still stop the selected run instead of being overwritten.
+
 ### 7. If you already have `~/.zshrc`
 
 Bootstrap will not overwrite a regular file or an unrelated symlink. Back it up
@@ -363,6 +402,44 @@ mise ls --current
 
 它不会修改登录 shell、`/etc/shells`，不会安装 Docker，也不会修改其他系统文件。
 Linux 缺少 `zsh`、`git`、`curl` 或 CA 证书时，只会提示管理员处理。
+
+### 可选：只安装需要的组件
+
+不一定要执行完整 bootstrap。`--only` 选择的是 bootstrap 阶段，不是某一个单独的
+仓库或工具。建议先预览：
+
+```bash
+mise bootstrap \
+  --from https://github.com/fantasticjoe/init.git \
+  --only packages,repos,dotfiles \
+  --dry-run
+```
+
+如果你只想配置一套完整的 Zsh，确认预览没问题后，运行同一命令但去掉
+`--dry-run`：
+
+```bash
+mise bootstrap \
+  --from https://github.com/fantasticjoe/init.git \
+  --only packages,repos,dotfiles
+```
+
+这会在需要时准备 Linux 前置包，下载 Oh My Zsh 和三个插件，并创建受管的
+`~/.zshrc` 符号链接；不会安装 mise 工具，也不会安装 Miniforge。如果这些前置条件
+已经具备，可以只使用 `--only repos,dotfiles`。
+
+其他常用选择：
+
+| 目的 | `--only` 值 |
+| --- | --- |
+| Linux 前置包 | `packages` |
+| Oh My Zsh 和插件 | `repos` |
+| 受管的 `~/.zshrc` 链接 | `dotfiles` |
+| Node.js、Rust 等 mise 工具 | `tools` |
+| Miniforge 任务 | `task` |
+
+已有 `.zshrc` 和 Git 仓库的安全检查仍然有效。例如，已有的无关 `.zshrc`，或远端地址
+不匹配的 checkout，仍会让所选阶段停止，不会被静默覆盖。
 
 ### 7. 已经有 `.zshrc` 怎么办
 
