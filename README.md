@@ -99,10 +99,11 @@ mise ls --current
 
 The bootstrap manages these user-owned paths:
 
-- `~/.oh-my-zsh` and three Zsh plugins
+- `~/.oh-my-zsh` and two Zsh plugins
 - `~/.zshrc` as a symlink to `dotfiles/zshrc`
 - Node.js LTS, stable Rust, Go, uv, jq, yq, ripgrep, fd, fzf, and bat through mise
 - Miniforge at `~/miniforge3`, with Conda base auto-activation disabled
+- Conda's Zsh completion from the `conda-completion` package
 - The diagnostic task `mise run doctor`
 
 It does **not** change your login shell, edit `/etc/shells`, install Docker, or
@@ -130,7 +131,7 @@ mise bootstrap \
 ```
 
 This installs Linux prerequisites when needed, checks out Oh My Zsh and the
-three configured plugins, and creates the managed `~/.zshrc` symlink. It does
+two configured plugins, and creates the managed `~/.zshrc` symlink. It does
 not install mise-managed tools or Miniforge. If those prerequisites are already
 available, `--only repos,dotfiles` is enough.
 
@@ -157,10 +158,10 @@ these sections and converges the machine toward the declared state:
 | --- | --- | --- |
 | `[settings]` | Global mise behavior | `system_packages.sudo = false`, so missing system packages are reported instead of installed with `sudo` |
 | `[bootstrap.packages]` | Host package-manager prerequisites | `zsh`, `git`, `curl`, and CA certificates for Linux `apt`, `dnf`, and `pacman` |
-| `[bootstrap.repos]` | Git repositories cloned into user-owned paths | Oh My Zsh plus `zsh-autosuggestions`, `conda-zsh-completion`, and `zsh-syntax-highlighting` |
+| `[bootstrap.repos]` | Git repositories cloned into user-owned paths | Oh My Zsh plus `zsh-autosuggestions` and `zsh-syntax-highlighting` |
 | `[dotfiles]` | Files linked or copied into your home directory | `~/.zshrc` links to this repository's `dotfiles/zshrc` |
 | `[tools]` | User-space tools managed by mise | Node.js LTS, stable Rust, Go, uv, jq, yq, ripgrep, fd, fzf, and bat |
-| `[tasks.*]` | Repeatable project commands | `bootstrap` installs/configures Miniforge; `doctor` checks the result |
+| `[tasks.*]` | Repeatable project commands | `bootstrap` installs/configures Miniforge and completion; `doctor` checks the result |
 
 The section names also explain the selective commands: `--only packages` reads
 `[bootstrap.packages]`, `--only repos` reads `[bootstrap.repos]`,
@@ -222,6 +223,24 @@ conda deactivate
 Use mise and uv for ordinary Python utilities. Keep Scanpy, scvi-tools,
 PyTorch/CUDA, Snakemake, Bioconda-heavy stacks, and project scientific
 environments in Conda.
+
+The bootstrap installs the maintained `conda-completion` package from
+conda-forge and runs `conda completion install zsh`. It does not use the older
+`conda-zsh-completion` Oh My Zsh plugin, and it does not run `conda init`, so
+Conda does not rewrite the managed `~/.zshrc`. To repair or add completion to an
+existing Miniforge installation, rerun:
+
+```bash
+mise bootstrap \
+  --from https://github.com/fantasticjoe/init.git \
+  --only task
+```
+
+This project expects the standalone Miniforge prefix at `~/miniforge3`. A
+Homebrew Miniforge prefix under `/opt/homebrew/Caskroom` is not used by the
+bootstrap configuration. If an older checkout remains at
+`~/.oh-my-zsh/custom/plugins/conda-zsh-completion`, it is no longer loaded; remove
+it manually only after checking that no other Zsh configuration uses it.
 
 ### 9. Update or use a local checkout
 
@@ -428,10 +447,11 @@ mise ls --current
 
 安装只管理用户目录中的内容：
 
-- `~/.oh-my-zsh` 和三个 Zsh 插件
+- `~/.oh-my-zsh` 和两个 Zsh 插件
 - 让 `~/.zshrc` 链接到本仓库的 `dotfiles/zshrc`
 - 通过 mise 安装 Node.js LTS、稳定版 Rust、Go、uv、jq、yq、ripgrep、fd、fzf、bat
 - 把 Miniforge 安装到 `~/miniforge3`，并关闭 Conda base 自动激活
+- 从 `conda-completion` 包安装 Conda 的 Zsh 补全
 - 提供 `mise run doctor` 检查任务
 
 它不会修改登录 shell、`/etc/shells`，不会安装 Docker，也不会修改其他系统文件。
@@ -458,7 +478,7 @@ mise bootstrap \
   --only packages,repos,dotfiles
 ```
 
-这会在需要时准备 Linux 前置包，下载 Oh My Zsh 和三个插件，并创建受管的
+这会在需要时准备 Linux 前置包，下载 Oh My Zsh 和两个插件，并创建受管的
 `~/.zshrc` 符号链接；不会安装 mise 工具，也不会安装 Miniforge。如果这些前置条件
 已经具备，可以只使用 `--only repos,dotfiles`。
 
@@ -484,10 +504,10 @@ mise bootstrap \
 | --- | --- | --- |
 | `[settings]` | mise 的全局行为 | `system_packages.sudo = false`，缺少系统包时只提示，不会调用 `sudo` |
 | `[bootstrap.packages]` | 系统包管理器的前置依赖 | 为 Linux 的 `apt`、`dnf`、`pacman` 声明 `zsh`、`git`、`curl` 和 CA 证书 |
-| `[bootstrap.repos]` | 克隆到用户目录的 Git 仓库 | Oh My Zsh，以及 `zsh-autosuggestions`、`conda-zsh-completion`、`zsh-syntax-highlighting` |
+| `[bootstrap.repos]` | 克隆到用户目录的 Git 仓库 | Oh My Zsh，以及 `zsh-autosuggestions` 和 `zsh-syntax-highlighting` |
 | `[dotfiles]` | 链接或复制到 home 目录的文件 | 把 `~/.zshrc` 链接到本仓库的 `dotfiles/zshrc` |
 | `[tools]` | 由 mise 管理的用户空间工具 | Node.js LTS、稳定版 Rust、Go、uv、jq、yq、ripgrep、fd、fzf 和 bat |
-| `[tasks.*]` | 可以重复运行的项目命令 | `bootstrap` 安装并配置 Miniforge；`doctor` 检查安装结果 |
+| `[tasks.*]` | 可以重复运行的项目命令 | `bootstrap` 安装并配置 Miniforge 和补全；`doctor` 检查安装结果 |
 
 这些部分也对应前面的单独安装命令：`--only packages` 读取
 `[bootstrap.packages]`，`--only repos` 读取 `[bootstrap.repos]`，`--only
@@ -546,6 +566,22 @@ conda deactivate
 
 普通 Python 工具使用 mise 和 uv。Scanpy、scvi-tools、PyTorch/CUDA、Snakemake、
 重度依赖 Bioconda 的软件栈，以及项目科学环境，建议放在 Conda 环境中。
+
+bootstrap 会从 conda-forge 安装维护中的 `conda-completion`，并运行
+`conda completion install zsh`。它不再使用旧的 `conda-zsh-completion` Oh My Zsh
+插件，也不会运行 `conda init`，因此 Conda 不会改写受管的 `~/.zshrc`。如果已有
+Miniforge 但缺少补全，可以重新运行：
+
+```bash
+mise bootstrap \
+  --from https://github.com/fantasticjoe/init.git \
+  --only task
+```
+
+本项目约定 Miniforge 安装在 `~/miniforge3`。Homebrew 的
+`/opt/homebrew/Caskroom` 下的 Miniforge 不属于本 bootstrap 配置。如果旧的
+`~/.oh-my-zsh/custom/plugins/conda-zsh-completion` checkout 还在，它已经不会被加载；
+确认没有其他 Zsh 配置使用后，再手动删除。
 
 ### 9. 更新或使用本地 checkout
 

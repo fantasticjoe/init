@@ -23,7 +23,6 @@ done
 for repo in \
   "$HOME/.oh-my-zsh" \
   "$HOME/.oh-my-zsh/custom/plugins/zsh-autosuggestions" \
-  "$HOME/.oh-my-zsh/custom/plugins/conda-zsh-completion" \
   "$HOME/.oh-my-zsh/custom/plugins/zsh-syntax-highlighting"
 do
   if [[ -e "$repo/.git" ]]; then
@@ -52,6 +51,19 @@ if [[ -x "$conda_bin" ]]; then
       fail "Conda base auto-activation is not disabled"
       ;;
   esac
+
+  completion_packages="$("$conda_bin" list --name base --json 2>/dev/null || true)"
+  if printf '%s' "$completion_packages" | grep -Eq '"name"[[:space:]]*:[[:space:]]*"conda-completion"'; then
+    pass "conda-completion is installed in the base environment"
+  else
+    fail "conda-completion is missing from the base environment"
+  fi
+
+  if "$conda_bin" completion --help >/dev/null 2>&1; then
+    pass "Conda completion command is available"
+  else
+    fail "Conda completion command is unavailable"
+  fi
 else
   fail "$conda_bin is missing or not executable"
 fi

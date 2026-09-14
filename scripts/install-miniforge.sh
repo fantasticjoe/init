@@ -3,6 +3,7 @@ set -euo pipefail
 
 readonly prefix="$HOME/miniforge3"
 readonly conda_bin="$prefix/bin/conda"
+readonly completion_package="conda-completion"
 
 configure_conda() {
   local setting
@@ -20,8 +21,22 @@ configure_conda() {
   esac
 }
 
+configure_conda_completion() {
+  local installed_packages
+
+  installed_packages="$("$conda_bin" list --name base --json 2>/dev/null || true)"
+  if ! grep -Eq '"name"[[:space:]]*:[[:space:]]*"conda-completion"' <<<"$installed_packages"; then
+    echo "miniforge: installing $completion_package"
+    "$conda_bin" install --name base --channel conda-forge --yes "$completion_package"
+  fi
+
+  echo "miniforge: installing Zsh completion"
+  "$conda_bin" completion install zsh
+}
+
 if [[ -x "$conda_bin" ]]; then
   configure_conda
+  configure_conda_completion
   echo "miniforge: existing installation is configured at $prefix"
   exit 0
 fi
@@ -79,4 +94,5 @@ if [[ ! -x "$conda_bin" ]]; then
 fi
 
 configure_conda
+configure_conda_completion
 echo "miniforge: installed and configured at $prefix"

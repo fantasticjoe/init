@@ -7,9 +7,22 @@ plugins=(
   z
   extract
   zsh-autosuggestions
-  conda-zsh-completion
   zsh-syntax-highlighting
 )
+
+# conda completion installs its _conda function outside Oh My Zsh. Add the
+# standard user and Miniforge completion directories before OMZ runs compinit.
+for completion_dir in \
+  "${ZDOTDIR:-$HOME}/.zsh/completions" \
+  "${ZDOTDIR:-$HOME}/.zfunc" \
+  "$HOME/miniforge3/share/zsh/site-functions" \
+  "$HOME/.local/share/zsh/site-functions"
+do
+  if [[ -d "$completion_dir" ]]; then
+    fpath=("$completion_dir" $fpath)
+  fi
+done
+unset completion_dir
 
 if [[ -r "$ZSH/oh-my-zsh.sh" ]]; then
   source "$ZSH/oh-my-zsh.sh"
