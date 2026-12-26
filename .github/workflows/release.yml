@@ -1,0 +1,67 @@
+name: Release
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/check.yml
+  compatibility:
+    uses: ./.github/workflows/compatibility.yml
+  integration:
+    uses: ./.github/workflows/integration.yml
+  full:
+    uses: ./.github/workflows/nightly.yml
+
+  package:
+    needs: [ci, compatibility, integration, full]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify byte reproducibility, permissions and unpacked preview
+        run: python3 -B ci/kit.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: init-kit
+          path: |
+            dist/init-kit.tar.gz
+            dist/init-kit.tar.gz.sha256
+          if-no-files-found: error
+          retention-days: 14
+
+  verify:
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: init-kit
+      - run: sha256sum -c init-kit.tar.gz.sha256
+
+  # A dispatch only rehearses the checks. Never create a tag or replace an asset.
+  attach:
+    if: github.event_name == 'release' && github.event.action == 'published'
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: init-kit
+      - name: Attach the verified kit to the published release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          sha256sum -c init-kit.tar.gz.sha256
+          gh release upload --repo "$GITHUB_REPOSITORY" -- "$RELEASE_TAG" init-kit.tar.gz init-kit.tar.gz.sha256

@@ -44,7 +44,7 @@ def main():
         checksum = Path(temp) / (NAME + ".sha256")
         build(archive)
         digest = hashlib.sha256(archive.read_bytes()).hexdigest()
-        checksum.write_text(f"{digest}  {NAME}\n", encoding="ascii")
+        checksum.write_bytes(f"{digest}  {NAME}\n".encode("ascii"))
         archive.replace(DIST / NAME)
         checksum.replace(DIST / checksum.name)
     print(f"{digest}  dist/{NAME}")

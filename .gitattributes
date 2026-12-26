@@ -1,0 +1,8 @@
+# Archives built on Windows must be executable on Unix servers.
+*.sh text eol=lf
+*.py text eol=lf
+*.md text eol=lf
+*.toml text eol=lf
+*.yml text eol=lf
+LICENSE text eol=lf
+dotfiles/* text eol=lf

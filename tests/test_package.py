@@ -42,7 +42,7 @@ class PortableKit(unittest.TestCase):
         self.package()
         self.assertEqual(archive.read_bytes(), data)
         digest = hashlib.sha256(data).hexdigest()
-        self.assertEqual((self.dist / (NAME + ".sha256")).read_text(), f"{digest}  {NAME}\n")
+        self.assertEqual((self.dist / (NAME + ".sha256")).read_bytes(), f"{digest}  {NAME}\n".encode())
         with tarfile.open(archive) as kit:
             self.assertCountEqual(kit.getnames(), self.files)
             for member in kit:

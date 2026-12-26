@@ -153,6 +153,12 @@ conda deactivate
 
 Git 用户审阅更新后执行 `git pull --ff-only`，再预览和复跑所选套餐。便携包用户可解压到新目录，核对后切换 `~/.zshrc` 指向的仓库，确认能正常启动再移走旧目录。从家目录执行 `mise upgrade node` 可单独更新工具。脚本不会自动切换现有 Git checkout 的提交。
 
+### 平台验证
+
+在 [GitHub Actions](https://github.com/fantasticjoe/init/actions) 查看对应提交的测试结果。每次推送都会在多版本 Ubuntu、macOS 和不同 CPU 架构上运行离线测试。Windows 测试便携包构建和 Git Bash 拒绝安装的行为。Alpine 测试 musl 环境能否在下载前安全退出。当前安装目标是 glibc Linux 和 macOS。
+
+主分支还会在最小化容器里实际安装工具，覆盖无 sudo、受限 sudo、root、重复执行和非交互 SSH。每日完整安装会验证最新上游依赖。发布时会通过全部检查后再附加便携包和摘要。详见[平台矩阵、手动演练和本地复现说明](https://github.com/fantasticjoe/init/blob/main/ci/README.md)。
+
 ### 已在使用 mise 的账号
 
 `./init.sh` 只从 [mise.toml](mise.toml) 的 `[tools]` 读取工具清单和版本，按命令行选择安装。运行时会忽略当前项目的工具配置。自定义 `MISE_CONFIG_DIR` 或 `XDG_CONFIG_HOME` 时，配置路径须位于当前用户的家目录内，且各级目录都由该用户持有、不经过符号链接。
@@ -318,6 +324,12 @@ Use Linux with glibc or macOS on x86_64 or ARM64. You need Bash 3.2+ and standar
 For restricted networks, prefer an institutional `HTTPS_PROXY`, artifact cache or internal Git mirror. Copying the repository transfers source only. Selected tools and signature services still require connectivity. Public proxies and mirrors such as TUNA may change. Check any mirrored files against the [pinned upstream assets and digests](scripts/lib/download.sh). Keep TLS, digest and signature verification enabled. The initial mise and Miniforge releases are pinned. Tool and dependency versions resolved through mise and conda-forge may change over time.
 
 Review incoming changes, use `git pull --ff-only` and preview the selection again. For a kit update, extract into a fresh directory. Review it, switch the managed `~/.zshrc` link and verify startup before removing the old directory. Use `mise upgrade node` from home to upgrade a tool explicitly. Existing shell repositories stay at their current commits.
+
+### Platform checks
+
+See [GitHub Actions](https://github.com/fantasticjoe/init/actions) for results on a specific commit. Pushes run offline tests on several Ubuntu and macOS versions and CPU architectures. Windows checks kit creation and the Git Bash refusal path. Alpine checks that musl is rejected before downloads. Installation targets remain glibc Linux and macOS.
+
+Main also tests real installs in minimal containers, including unprivileged users, limited sudo, root, repeat runs and non-interactive SSH. Daily full installs check live dependencies. Published releases receive the kit and checksum after all checks pass. See the [matrix and verification guide](https://github.com/fantasticjoe/init/blob/main/ci/README.md) for manual runs and local reproduction.
 
 ### If you already use mise
 

@@ -2,13 +2,7 @@
 exists() { [[ -e $1 || -L $1 ]]; }
 available() { type -P "$1" >/dev/null 2>&1; }
 
-check_home() {
-  [[ ${HOME:-} == /* && $HOME != / && $HOME != *:* && $HOME != *[[:cntrl:]]* &&
-     -d $HOME && -O $HOME ]] || die 'HOME must be an absolute directory owned by the current account'
-  if (( !dry_run && !doctor )) && [[ ! -w $HOME ]]; then die 'HOME is not writable'; fi
-  if [[ $EUID == 0 && -n ${SUDO_USER:-} ]]; then
-    die 'Run ./init.sh as your own account. Use --sudo only for system packages.'
-  fi
+check_platform() {
   case "$os:$arch" in
     Linux:x86_64|Linux:amd64|Linux:x64) platform=linux-x64 ;;
     Linux:aarch64|Linux:arm64) platform=linux-arm64 ;;
@@ -16,6 +10,21 @@ check_home() {
     Darwin:arm64|Darwin:aarch64) platform=macos-arm64 ;;
     *) die "Unsupported host $os/$arch" ;;
   esac
+  # musl's ldd prints the libc name to stderr and exits nonzero on --version.
+  if [[ $os == Linux ]] && available ldd; then
+    local libc
+    libc=$(LC_ALL=C ldd --version 2>&1) || :
+    [[ $libc != *'musl libc'* ]] || die 'Unsupported host: Linux with musl. Use a glibc distribution.'
+  fi
+}
+
+check_home() {
+  [[ ${HOME:-} == /* && $HOME != / && $HOME != *:* && $HOME != *[[:cntrl:]]* &&
+     -d $HOME && -O $HOME ]] || die 'HOME must be an absolute directory owned by the current account'
+  if (( !dry_run && !doctor )) && [[ ! -w $HOME ]]; then die 'HOME is not writable'; fi
+  if [[ $EUID == 0 && -n ${SUDO_USER:-} ]]; then
+    die 'Run ./init.sh as your own account. Use --sudo only for system packages.'
+  fi
   if [[ $EUID == 0 ]]; then
     warn 'Running as root. User tools will run as root and belong to this HOME.'
     if (( !dry_run && !doctor && !allow_root )); then die 'Use a normal account or explicitly pass --allow-root'; fi

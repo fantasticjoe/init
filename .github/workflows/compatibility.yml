@@ -1,0 +1,77 @@
+name: Compatibility
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compatibility-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
+
+jobs:
+  unix:
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-22.04
+          - ubuntu-24.04
+          - ubuntu-26.04
+          - ubuntu-22.04-arm
+          - ubuntu-24.04-arm
+          - ubuntu-26.04-arm
+          - macos-15
+          - macos-26
+          - macos-15-intel
+          - macos-26-intel
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check runner architecture and system Bash
+        env:
+          LABEL: ${{ matrix.os }}
+        run: |
+          uname -sm
+          /bin/bash --version
+          case "$LABEL" in
+            ubuntu-*-arm) test "$(uname -m)" = aarch64 ;;
+            ubuntu-*|*-intel) test "$(uname -m)" = x86_64 ;;
+            macos-*) test "$(uname -m)" = arm64 ;;
+          esac
+      - name: Parse Zsh hooks
+        if: runner.os == 'macOS'
+        run: |
+          zsh -fn dotfiles/zshrc
+          zsh -fn dotfiles/activate
+      - name: Run the offline suite and check the kit
+        run: |
+          python3 -B -m unittest discover -s tests -v
+          python3 -B ci/kit.py
+
+  windows:
+    name: Windows packaging and guard (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build a Unix-compatible kit from a Windows checkout
+        run: python -B ci/kit.py
+      - name: Git Bash can list components and must refuse installation
+        shell: bash
+        run: |
+          bash init.sh --list
+          if bash init.sh --only mise --yes >guard.log 2>&1; then exit 1; fi
+          grep 'Unsupported host' guard.log

@@ -111,12 +111,53 @@ class Bootstrap(unittest.TestCase):
         self.assertIn(".init.lock", self.invoke("--only", "packages", "-y", status=1))
         self.assertTrue(lock.is_dir())
 
-    def test_unsupported_and_invalid_home_fail_before_changes(self):
+    def test_unsupported_host_fails_before_changes(self):
         self.stub("uname", 'echo unsupported')
         self.assertIn("Unsupported", self.invoke("-y", "--only", "node", status=1))
         self.unchanged()
+
+    def test_invalid_home_fails_before_changes(self):
         self.env["HOME"] = "/"
         self.assertIn("HOME", self.invoke("-y", status=1))
+        self.unchanged()
+
+    def test_unsupported_platforms_stop_before_home_or_downloads(self):
+        self.stub("uname", 'if [[ $1 == -s ]]; then echo MINGW64_NT; else echo x86_64; fi')
+        self.env["HOME"] = r"C:\Users\demo"
+        self.assertIn("Unsupported host", self.invoke("--only", "mise", "-y", status=1))
+        self.env["HOME"] = str(self.home)
+        self.stub("uname", 'if [[ $1 == -s ]]; then echo Linux; else echo aarch64; fi')
+        self.stub("ldd", 'echo "musl libc (aarch64)" >&2; exit 1')
+        self.assertIn("glibc", self.invoke("--only", "mise", "-y", status=1))
+        self.unchanged()
+
+    def test_two_processes_and_interrupted_download_allow_retry(self):
+        (self.bin / "mise").unlink()
+        self.stub("curl", r'''
+while [[ $1 != -o ]]; do shift; done
+printf partial > "$2"
+touch "$TMPDIR/started"
+while [[ ! -e $TMPDIR/finish ]]; do sleep 0.1; done
+exit 18''')
+        args = [*ROOT_FLAGS, "--only", "mise", "--yes"]
+        with subprocess.Popen([BASH, str(ROOT / "init.sh"), *args], cwd=self.tmp, env=self.env,
+                              stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                              stderr=subprocess.STDOUT, text=True) as first:
+            try:
+                deadline = time.monotonic() + 15
+                while not (self.tmp / "started").exists() and first.poll() is None:
+                    self.assertLess(time.monotonic(), deadline)
+                    time.sleep(0.05)
+                self.assertTrue((self.tmp / "started").exists())
+                self.assertIn(".init.lock", self.invoke("--only", "mise", "--yes", status=1))
+                self.assertTrue((self.home / ".init.lock").is_dir())
+            finally:
+                (self.tmp / "finish").touch()
+                output = first.communicate(timeout=15)[0]
+        self.assertEqual(first.returncode, 18, output)
+        self.unchanged()
+        self.stub("mise", '[[ $1 == --version ]]')
+        self.invoke("--only", "mise", "--yes")
         self.unchanged()
 
     def test_missing_mise_checks_integrity_before_execution(self):

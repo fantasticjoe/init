@@ -32,6 +32,7 @@ source "$ROOT/scripts/lib/conda.sh"
 
 load_catalog
 parse_options "$@"
+check_platform
 select_components
 header
 show_selection

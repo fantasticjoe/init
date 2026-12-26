@@ -1,0 +1,4 @@
+# actionlint 1.7.12 predates these two standard GitHub-hosted labels.
+# Remove this list when actionlint ships them. It does not select runners.
+self-hosted-runner:
+  labels: [ubuntu-26.04, ubuntu-26.04-arm]

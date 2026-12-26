@@ -1,0 +1,24 @@
+name: Nightly
+on:
+  schedule:
+    - cron: '37 19 * * *' # 03:37 Asia/Shanghai
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  full:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15-intel, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install full profile, test offline repeat and verify real commands
+        run: bash ci/full.sh

@@ -1,31 +1,40 @@
-name: Bootstrap checks
-on: [push, pull_request]
+name: CI
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
 permissions:
   contents: read
+
 jobs:
   check:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 8
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Parse scripts
+      - name: Parse installer, integration drivers and shell hooks
         run: |
-          for script in init.sh scripts/*.sh scripts/lib/*.sh dotfiles/activate; do
-            /bin/bash -n "$script"
+          for script in init.sh scripts/*.sh scripts/lib/*.sh ci/*.sh dotfiles/activate; do
+            bash -n "$script"
           done
-      - name: Check Zsh
-        if: runner.os == 'macOS'
+          shellcheck -ax init.sh scripts/*.sh ci/*.sh dotfiles/activate
+      - name: Validate Actions syntax and embedded scripts
+        env:
+          SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
         run: |
-          zsh -fn dotfiles/zshrc
-          zsh -fn dotfiles/activate
-      - name: Lint installer and sourced libraries
-        if: runner.os == 'Linux'
-        run: shellcheck -ax init.sh scripts/*.sh dotfiles/activate
-      - name: Exercise isolated homes and terminals
+          archive="$RUNNER_TEMP/actionlint.tar.gz"
+          curl -qfsSL --proto '=https' --retry 3 --max-time 90 -o "$archive" \
+            https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
+          echo "$SHA256  $archive" | sha256sum -c -
+          tar -xzf "$archive" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -color
+      - name: Exercise isolated homes, failures and terminals
         run: python3 -B -m unittest discover -s tests -v
+      - name: Measure offline performance
+        run: python3 -B ci/benchmark.py
+      - name: Build and verify the portable kit
+        run: python3 -B ci/kit.py
