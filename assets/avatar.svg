@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="1024" height="1024" role="img" aria-labelledby="title">
+  <title id="title">init</title>
+  <defs>
+    <linearGradient id="lid" x1=".12" y1="0" x2=".84" y2="1">
+      <stop stop-color="#23d6b7"/>
+      <stop offset=".56" stop-color="#00a7a8"/>
+      <stop offset="1" stop-color="#007ca4"/>
+    </linearGradient>
+    <linearGradient id="topEdge">
+      <stop stop-color="#1a9fc3"/>
+      <stop offset=".5" stop-color="#0e74b0"/>
+      <stop offset=".5" stop-color="#155798"/>
+      <stop offset="1" stop-color="#2481dc"/>
+    </linearGradient>
+    <linearGradient id="base">
+      <stop stop-color="#1386af"/>
+      <stop offset=".5" stop-color="#1365a7"/>
+      <stop offset=".5" stop-color="#1b4895"/>
+      <stop offset="1" stop-color="#316bd0"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#base)" d="M12 70Q12 67 15 68.5L55 89Q64 93.5 73 89L113 68.5Q116 67 116 70V85Q116 91 110 94L73 113Q64 117.5 55 113L18 94Q12 91 12 85Z"/>
+  <path fill="url(#topEdge)" d="M12 39H116V53Q116 59 110 62L73 81Q64 85.5 55 81L18 62Q12 59 12 53Z"/>
+  <path fill="url(#lid)" d="M55 13.5Q64 9 73 13.5L110 32.5Q122 39 110 45.5L73 64.5Q64 69 55 64.5L18 45.5Q6 39 18 32.5Z"/>
+  <path fill="#90ffe6" opacity=".48" d="M18 45.5L55 64.5Q64 69 73 64.5L110 45.5L73 66Q64 70.5 55 66Z"/>
+  <g fill="none" stroke-linecap="round">
+    <path stroke="#fff" stroke-width="8.5" stroke-linejoin="round" d="M44 28 59 39 44 50M68 50H84"/>
+    <path stroke="#70ffe0" stroke-width="6" d="m92 91 12-6"/>
+  </g>
+</svg>
