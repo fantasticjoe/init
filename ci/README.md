@@ -20,17 +20,17 @@ Read the run for the commit you plan to deploy in [GitHub Actions](https://githu
 
 ## Reproduce a run
 
-Run from the checkout as an ordinary user. The first group uses local tools only. Use Python 3.11+ for TOML checks. The benchmark requires Git on the system path.
+Run from the checkout as an ordinary user. The first group uses local tools only. Use Python 3.11+ for TOML checks. The CI test entry point fails on an empty suite or any skipped test. The benchmark requires Git on the system path.
 
 ```bash
-python3 -B -m unittest discover -s tests -v
+python3 -B ci/test.py
 shellcheck -ax init.sh scripts/*.sh ci/*.sh dotfiles/activate
 actionlint
 python3 -B ci/benchmark.py
 python3 -B ci/kit.py
 ```
 
-The following checks use the network and disk space. The container driver needs a Linux Docker daemon. It mounts only a fresh copy of the kit and its driver, read-only. Never run `distro.sh` on a host. Full installations use a temporary home that is removed on exit. Both commands regenerate the local kit in `dist/`.
+The following checks use the network and disk space. The container driver needs a Linux Docker daemon. It mounts only a fresh copy of the kit and test scripts, read-only. Never run `distro.sh` on a host. Full installations use a temporary home that is removed on exit. Both commands regenerate the local kit in `dist/`.
 
 ```bash
 bash ci/container.sh debian:13-slim

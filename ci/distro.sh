@@ -64,12 +64,7 @@ reject 'Stopped during User tools' user_run unpriv env HTTPS_PROXY=http://127.0.
 [[ ! -e /home/unpriv/.local/bin/mise && ! -e /home/unpriv/.init.lock ]]
 user_run unpriv "$init" "${args[@]}" --yes
 user_run unpriv "$init" "${args[@]}" --doctor
-user_run unpriv bash -ec '
-  cd "$HOME"
-  source /kit/dotfiles/activate
-  test "$(jq -n 2+2)" = 4
-  if [[ $1 == *,git,zsh ]]; then git --version; zsh --version; fi
-' test "$selection"
+user_run unpriv /bin/bash /kit/probe.sh "$selection"
 repeat=$(user_run unpriv env MISE_OFFLINE=1 "$init" "${args[@]}" --yes)
 printf '%s\n' "$repeat"
 [[ $repeat != *'Installing first'* && $repeat != *'Download  '* ]]
@@ -91,7 +86,7 @@ user_run builder "$init" --only "$packages" --doctor
 user_run builder git --version
 user_run builder zsh --version
 if [[ $packages == *,native ]]; then
-  user_run builder bash -ec 'echo "int main(){return 0;}" | c++ -x c++ - -o "$HOME/check"; "$HOME/check"'
+  user_run builder /bin/bash /kit/probe.sh native
 fi
 [[ -z $(find /home/builder ! -user builder -print -quit) ]]
 "$init" --only packages --allow-root --yes

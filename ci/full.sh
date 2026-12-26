@@ -8,6 +8,7 @@ sandbox=$(mktemp -d)
 trap 'rm -rf -- "$sandbox"' EXIT
 mkdir "$sandbox/kit" "$sandbox/home"
 tar -xzf dist/init-kit.tar.gz -C "$sandbox/kit"
+cp ci/probe.sh "$sandbox/kit/"
 cd "$sandbox/home"
 home=$(pwd -P)
 init="$home/../kit/init.sh"
@@ -31,12 +32,4 @@ if grep -E 'Download  |Installing first|Fetch   |Saved ' repeat.log; then
   exit 1
 fi
 [[ ! -e .init.lock && ! -e .bashrc && ! -e .bash_profile ]]
-"${clean[@]}" MISE_OFFLINE=1 /bin/bash --noprofile --norc -ec '
-  source ../kit/dotfiles/activate
-  python3 -c "import sys; assert sys.version_info[:2] == (3, 13)"
-  node --version
-  go version
-  for tool in uv rustc jq yq rg fd fzf bat git zsh conda; do "$tool" --version; done
-  test "${CONDA_SHLVL:-0}" = 0
-  zsh -ic "(( \$+functions[_zsh_autosuggest_start] && \$+functions[_zsh_highlight] && \$+functions[_conda] )) && conda --version"
-' </dev/null
+"${clean[@]}" MISE_OFFLINE=1 /bin/bash --noprofile --norc ../kit/probe.sh full

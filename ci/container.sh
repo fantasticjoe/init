@@ -11,6 +11,7 @@ trap 'rm -rf -- "$kit"' EXIT
 tar -xzf dist/init-kit.tar.gz -C "$kit"
 chmod 755 "$kit"
 cp ci/distro.sh "$kit/ci-distro.sh"
+cp ci/probe.sh "$kit/"
 docker run --rm --init --mount "type=bind,source=$kit,target=/kit,readonly" \
   --env INIT_CI_CONTAINER=1 --env "TEST_IMAGE=$image" \
   --entrypoint /bin/sh "$image@$digest" -ec '

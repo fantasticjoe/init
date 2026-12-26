@@ -50,9 +50,14 @@ jobs:
         run: |
           zsh -fn dotfiles/zshrc
           zsh -fn dotfiles/activate
+      - name: Provide tomllib on Ubuntu 22.04
+        if: startsWith(matrix.os, 'ubuntu-22.04')
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
       - name: Run the offline suite and check the kit
         run: |
-          python3 -B -m unittest discover -s tests -v
+          python3 -B ci/test.py
           python3 -B ci/kit.py
 
   windows:
