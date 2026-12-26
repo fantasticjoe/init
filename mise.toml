@@ -1,4 +1,7 @@
 [settings]
+# Entering this checkout or running a task must not install the full catalog.
+auto_install = false
+task.run_auto_install = false
 system_packages.sudo = false
 
 [bootstrap.packages]
@@ -24,6 +27,7 @@ system_packages.sudo = false
 "~/.zshrc" = { source = "dotfiles/zshrc", mode = "symlink" }
 
 [tools]
+python = "3.13"
 uv = "latest"
 node = "lts"
 rust = "stable"
@@ -40,5 +44,5 @@ description = "Install and configure Miniforge and Conda Zsh completion"
 run = "./scripts/install-miniforge.sh"
 
 [tasks.doctor]
-description = "Check the user-space bootstrap installation"
-run = "./scripts/doctor.sh"
+description = "Check host prerequisites, shell and Conda for mise bootstrap"
+run = "./scripts/doctor.sh --only mise,packages,shell,conda"

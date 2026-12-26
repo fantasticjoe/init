@@ -1,0 +1,31 @@
+name: Bootstrap checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Parse scripts
+        run: |
+          for script in init.sh scripts/*.sh scripts/lib/*.sh dotfiles/activate; do
+            /bin/bash -n "$script"
+          done
+      - name: Check Zsh
+        if: runner.os == 'macOS'
+        run: |
+          zsh -fn dotfiles/zshrc
+          zsh -fn dotfiles/activate
+      - name: Lint installer and sourced libraries
+        if: runner.os == 'Linux'
+        run: shellcheck -ax init.sh scripts/*.sh dotfiles/activate
+      - name: Exercise isolated homes and terminals
+        run: python3 -B -m unittest discover -s tests -v

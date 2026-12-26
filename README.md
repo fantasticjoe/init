@@ -1,699 +1,356 @@
 # init
 
-Rootless-first bootstrap for bioinformatics and computational biology work on
-macOS and Linux. It uses [mise](https://mise.jdx.dev/) to install tools in your
-user account, configure Zsh, and prepare a small Conda base. It does not ask for
-`sudo` and does not edit system files.
+在新服务器上按需配置运行时、开发工具、Shell 和科研环境。默认使用当前账号，可先离线预览，再确认执行。
 
-| Language | Jump to |
-| --- | --- |
-| English | [English](#english) |
-| 简体中文 | [简体中文](#zh-cn) |
+Set up a new Linux or macOS account with an interactive Bash installer, selectable [mise](https://mise.jdx.dev/) tools and an optional scientific Python environment.
 
-The normal source is the official repository:
-`https://github.com/fantasticjoe/init.git`. Help for slow or blocked GitHub
-connections is in [Mainland-China network help](#mainland-china-network-help).
-
-<a id="english"></a>
-
-## English
-
-### 1. Before you start
-
-You need:
-
-- macOS or Linux
-- `curl` and `git`
-- On Linux, `zsh` and trusted CA certificates
-- A normal user account; this project does not use `sudo`
-
-Open a terminal. You can stop after the check in step 5 if you only want the
-standard installation.
-
-### 2. Install mise
-
-Run the official installer, then make the new command available in this
-terminal:
-
-```bash
-curl --proto '=https' --tlsv1.2 -fsSL https://mise.run | sh
-export PATH="$HOME/.local/bin:$PATH"
-mise --version
-```
-
-If `mise --version` prints a version, continue. If your shell still cannot
-find `mise`, use `~/.local/bin/mise` in the commands below.
-
-### 3. Preview the changes
-
-`--dry-run` only shows what would change. It does not install anything:
-
-```bash
-mise bootstrap \
-  --from https://github.com/fantasticjoe/init.git \
-  --dry-run
-```
-
-Read the output. Pay special attention to the proposed `~/.zshrc` symlink and
-the user directories that will be created.
-
-### 4. Apply the changes
-
-When the preview looks right, run the same command without `--dry-run`:
-
-```bash
-mise bootstrap \
-  --from https://github.com/fantasticjoe/init.git
-```
-
-The first run may ask you to confirm. In a non-interactive job, add `--yes`
-only after you have reviewed a successful dry run:
-
-```bash
-mise bootstrap \
-  --from https://github.com/fantasticjoe/init.git \
-  --yes
-```
-
-Open a new Zsh window after installation so that the managed shell settings are
-loaded.
-
-### 5. Check that it worked
-
-Run the project diagnostic task:
-
-```bash
-mise run doctor
-```
-
-It checks `mise`, Zsh, Git, curl, the Oh My Zsh repositories, the managed
-`~/.zshrc` link, and the Miniforge/Conda setting. You can also inspect the
-current tools with:
-
-```bash
-mise ls --current
-~/miniforge3/bin/conda info
-```
-
-### 6. What it changes
-
-The bootstrap manages these user-owned paths:
-
-- `~/.oh-my-zsh` and two Zsh plugins
-- `~/.zshrc` as a symlink to `dotfiles/zshrc`
-- Node.js LTS, stable Rust, Go, uv, jq, yq, ripgrep, fd, fzf, and bat through mise
-- Miniforge at `~/miniforge3`, with Conda base auto-activation disabled
-- Conda's Zsh completion from the `conda-completion` package
-- The diagnostic task `mise run doctor`
-
-It does **not** change your login shell, edit `/etc/shells`, install Docker, or
-modify other system files. On Linux, missing `zsh`, `git`, `curl`, or CA
-certificates are reported for an administrator to install.
-
-### Optional: install only selected parts
-
-You do not have to run the full bootstrap. `--only` selects bootstrap stages;
-it does not select one individual repository or tool. Preview first:
-
-```bash
-mise bootstrap \
-  --from https://github.com/fantasticjoe/init.git \
-  --only packages,repos,dotfiles \
-  --dry-run
-```
-
-For a complete Zsh setup, apply that same command without `--dry-run`:
-
-```bash
-mise bootstrap \
-  --from https://github.com/fantasticjoe/init.git \
-  --only packages,repos,dotfiles
-```
-
-This installs Linux prerequisites when needed, checks out Oh My Zsh and the
-two configured plugins, and creates the managed `~/.zshrc` symlink. It does
-not install mise-managed tools or Miniforge. If those prerequisites are already
-available, `--only repos,dotfiles` is enough.
-
-Other useful selections are:
-
-| Goal | `--only` value |
-| --- | --- |
-| Linux prerequisites | `packages` |
-| Oh My Zsh and plugins | `repos` |
-| Managed `~/.zshrc` link | `dotfiles` |
-| mise tools such as Node.js and Rust | `tools` |
-| Miniforge task | `task` |
-
-The existing `.zshrc` and repository safety checks still apply. For example,
-an existing unrelated `.zshrc` or a checkout with the wrong Git origin will
-still stop the selected run instead of being overwritten.
-
-### How `mise.toml` is organized
-
-`mise.toml` is the installation plan. The full `mise bootstrap` command reads
-these sections and converges the machine toward the declared state:
-
-| Section | What it controls | This project declares |
-| --- | --- | --- |
-| `[settings]` | Global mise behavior | `system_packages.sudo = false`, so missing system packages are reported instead of installed with `sudo` |
-| `[bootstrap.packages]` | Host package-manager prerequisites | `zsh`, `git`, `curl`, and CA certificates for Linux `apt`, `dnf`, and `pacman` |
-| `[bootstrap.repos]` | Git repositories cloned into user-owned paths | Oh My Zsh plus `zsh-autosuggestions` and `zsh-syntax-highlighting` |
-| `[dotfiles]` | Files linked or copied into your home directory | `~/.zshrc` links to this repository's `dotfiles/zshrc` |
-| `[tools]` | User-space tools managed by mise | Node.js LTS, stable Rust, Go, uv, jq, yq, ripgrep, fd, fzf, and bat |
-| `[tasks.*]` | Repeatable project commands | `bootstrap` installs/configures Miniforge and completion; `doctor` checks the result |
-
-The section names also explain the selective commands: `--only packages` reads
-`[bootstrap.packages]`, `--only repos` reads `[bootstrap.repos]`,
-`--only dotfiles` reads `[dotfiles]`, `--only tools` reads `[tools]`, and `--only task`
-runs the configured bootstrap task. The `doctor` task is manual:
-
-```bash
-mise run doctor
-```
-
-There are two different commands with the word "bootstrap":
-
-- `mise bootstrap` is mise's built-in workflow for packages, repositories,
-  dotfiles, tools, and the bootstrap task.
-- `mise run bootstrap` runs this project's `[tasks.bootstrap]` task only, which
-  installs/configures Miniforge. It does not perform the complete workflow.
-
-The complete declarative source is [`mise.toml`](mise.toml). The shell content
-it links is [`dotfiles/zshrc`](dotfiles/zshrc); the task implementations are in
-[`scripts/`](scripts/).
-
-### 7. If you already have `~/.zshrc`
-
-Bootstrap will not overwrite a regular file or an unrelated symlink. Back it up
-to a path that does not exist, then run bootstrap again:
-
-```bash
-backup="$HOME/.zshrc.before-init"
-test ! -e "$backup" || { echo "choose another backup path" >&2; exit 1; }
-mv "$HOME/.zshrc" "$backup"
-mise bootstrap \
-  --from https://github.com/fantasticjoe/init.git
-```
-
-Only use `--force-dotfiles` when you have checked the existing link and really
-want the repository to replace it:
-
-```bash
-mise bootstrap \
-  --from https://github.com/fantasticjoe/init.git \
-  --force-dotfiles
-```
-
-To undo this choice, remove the managed link and move your backup back to
-`~/.zshrc` manually.
-
-### 8. Use Conda after installation
-
-The managed Zsh file loads Conda but leaves the `base` environment off. Start a
-new terminal and activate an environment only when you need it:
-
-```bash
-conda env list
-conda create -n bio python=3.12
-conda activate bio
-conda deactivate
-```
-
-Use mise and uv for ordinary Python utilities. Keep Scanpy, scvi-tools,
-PyTorch/CUDA, Snakemake, Bioconda-heavy stacks, and project scientific
-environments in Conda.
-
-The bootstrap installs the maintained `conda-completion` package from
-conda-forge and runs `conda completion install zsh`. It does not use the older
-`conda-zsh-completion` Oh My Zsh plugin, and it does not run `conda init`, so
-Conda does not rewrite the managed `~/.zshrc`. To repair or add completion to an
-existing Miniforge installation, rerun:
-
-```bash
-mise bootstrap \
-  --from https://github.com/fantasticjoe/init.git \
-  --only task
-```
-
-This project expects the standalone Miniforge prefix at `~/miniforge3`. A
-Homebrew Miniforge prefix under `/opt/homebrew/Caskroom` is not used by the
-bootstrap configuration. If an older checkout remains at
-`~/.oh-my-zsh/custom/plugins/conda-zsh-completion`, it is no longer loaded; remove
-it manually only after checking that no other Zsh configuration uses it.
-
-### 9. Update or use a local checkout
-
-To refresh this repository and clean managed checkouts:
-
-```bash
-mise bootstrap \
-  --from https://github.com/fantasticjoe/init.git \
-  --update
-```
-
-Updates refuse to reset dirty Git repositories. Commit or preserve local
-changes first, and use `--dry-run` when you are unsure.
-
-For review, an offline hand-off, or an approved internal mirror, use a local
-checkout:
-
-```bash
-mkdir -p "$HOME/src"
-git clone https://github.com/fantasticjoe/init.git "$HOME/src/init"
-cd "$HOME/src/init"
-mise trust
-mise bootstrap --from "$PWD" --dry-run
-mise bootstrap --from "$PWD"
-```
-
-The checkout is only the bootstrap source. Oh My Zsh and its plugins still need
-to be reachable, or already present as valid Git checkouts.
-
-<a id="mainland-china-network-help"></a>
-
-### 10. Mainland-China network help
-
-Use the official GitHub and `mise.run` URLs whenever they work. If they are
-slow or blocked, try these options in order:
-
-1. Use an institutional HTTP(S) proxy, artifact cache, or approved internal Git
-   mirror. Keep the commands above unchanged when the proxy handles the network.
-2. Prepare the local checkout on a network that can reach GitHub, copy it to the
-   target machine, and run `mise bootstrap --from /path/to/init`.
-3. Use a public GitHub proxy only as a last resort. Check its current
-   documentation and trust its operator first. Services such as `ghfast.top`
-   and `gh-proxy.com` can be unavailable or change their URL format; they are
-   not official project sources.
-
-If a provider explicitly documents prefixing a complete GitHub URL, the pattern
-looks like this. Replace the placeholder, inspect the downloaded script, and do
-not pipe an unfamiliar mirror response directly into `bash`:
-
-```bash
-MIRROR_PREFIX='https://<approved-provider-prefix>/'
-
-git clone "${MIRROR_PREFIX}https://github.com/fantasticjoe/init.git" \
-  "$HOME/src/init"
-cd "$HOME/src/init"
-mise trust
-mise bootstrap --from "$PWD" --dry-run
-mise bootstrap --from "$PWD"
-```
-
-The same provider may document a way to fetch `mise.run`. If it does not, use
-an institutional `HTTPS_PROXY` or an approved package/cache for installing
-mise. The bootstrap still downloads the GitHub repositories listed in
-`mise.toml`; do not silently replace those URLs with unknown sources.
-
-#### Optional: TUNA Miniforge mirror
-
-If GitHub is reachable only through an approved Miniforge mirror, install that
-one component first. Choose the asset for your machine, inspect the installer,
-and use the same prefix (`~/miniforge3`) that bootstrap expects:
-
-```bash
-asset=Miniforge3-MacOSX-arm64.sh
-tmp_dir="$(mktemp -d "${TMPDIR:-/tmp}/miniforge3.XXXXXX")"
-curl -fL \
-  "https://mirrors.tuna.tsinghua.edu.cn/anaconda/miniforge/$asset" \
-  -o "$tmp_dir/$asset"
-sed -n '1,80p' "$tmp_dir/$asset"
-bash "$tmp_dir/$asset" -b -p "$HOME/miniforge3"
-"$HOME/miniforge3/bin/conda" config --set auto_activate_base false
-rm -f "$tmp_dir/$asset"
-rmdir "$tmp_dir" 2>/dev/null || true
-```
-
-Use `Miniforge3-Linux-x86_64.sh`, `Miniforge3-Linux-aarch64.sh`, or
-`Miniforge3-MacOSX-x86_64.sh` on other supported architectures. Compare the
-checksum with the corresponding official release when one is published.
-
-### 11. Troubleshooting
-
-| Symptom | What to do |
-| --- | --- |
-| `mise: command not found` | Run `export PATH="$HOME/.local/bin:$PATH"`, or use `~/.local/bin/mise`. |
-| Bootstrap refuses `~/.zshrc` | Back up the existing path as shown in step 7; do not delete it blindly. |
-| Linux prerequisite is missing | Ask the administrator to install `zsh`, `git`, `curl`, and CA certificates, then rerun bootstrap. |
-| `~/miniforge3` is incomplete | Move it to a new backup name, then rerun bootstrap. |
-| GitHub cannot be reached | Use an approved proxy/cache or the local-checkout method in step 10. |
-
-For a full state report, run:
-
-```bash
-mise doctor
-mise run doctor
-```
-
-### 12. Compatibility wrapper and limits
-
-The legacy `init.sh` remains as a small wrapper. It installs mise when needed
-and forwards arguments to `mise bootstrap`; it does not install system packages
-or edit shell files by itself:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/fantasticjoe/init/main/init.sh \
-  -o "$HOME/init.sh"
-sed -n '1,220p' "$HOME/init.sh"
-bash "$HOME/init.sh" --dry-run
-```
-
-Supported hosts are Intel/Apple Silicon macOS and `x86_64`/`aarch64` Linux.
-Rootless Podman may suit workstations and servers; HPC sites often provide
-Apptainer or Singularity. Follow local policy for containers and for home
-directories on NFS, Lustre, or GPFS.
-
-### 13. License
-
-MIT. See [LICENSE](LICENSE).
+[简体中文](#zh-cn) · [English](#english) · [Checks](#checks) · [MIT](LICENSE)
 
 <a id="zh-cn"></a>
 
 ## 简体中文
 
-### 1. 开始前准备
+### 从新账号开始
 
-你需要：
-
-- macOS 或 Linux
-- `curl` 和 `git`
-- Linux 还需要 `zsh` 和受信任的 CA 证书
-- 普通用户账号；本项目不会使用 `sudo`
-
-打开终端即可。只想完成标准安装时，做到第 5 步的检查就够了。
-
-### 2. 安装 mise
-
-先安装官方 mise，再把它加入当前终端的 PATH：
+使用目标账号登录。把可信版本的**整个仓库**放在一个长期保留的目录里。脚本会读取同一份代码里的工具清单、安装模块和 Shell 配置。
 
 ```bash
-curl --proto '=https' --tlsv1.2 -fsSL https://mise.run | sh
-export PATH="$HOME/.local/bin:$PATH"
-mise --version
+git clone https://github.com/fantasticjoe/init.git "$HOME/init" &&
+  cd "$HOME/init" &&
+  ./init.sh --list &&
+  ./init.sh
 ```
 
-如果能看到版本号，就可以继续。如果终端仍提示找不到 `mise`，把下面命令中
-所有 `mise` 换成 `~/.local/bin/mise`。
+菜单里输入 `1,4` 可以组合运行时和 Zsh，也可以直接输入 `python,uv,git`。核对安装计划，输入 `y` 执行。回车取消，选单里也可输入 `q` 退出。终端设置 `NO_COLOR=1` 可关闭颜色。
 
-### 3. 先预览，不会修改文件
+### 服务器没有 Git
 
-`--dry-run` 只显示计划，不会安装任何东西：
+在可信电脑的仓库根目录运行[打包脚本](scripts/package.py)。它按清单收集当前工作区文件，不会递归打包本地配置、缓存或 Git 历史。打包需要 Python 3，服务器运行安装脚本只需要 Bash 和下文列出的基础命令。
 
 ```bash
-mise bootstrap \
-  --from https://github.com/fantasticjoe/init.git \
-  --dry-run
+python3 scripts/package.py
 ```
 
-请先看输出，尤其注意 `~/.zshrc` 将变成符号链接，以及哪些用户目录会被创建。
-
-### 4. 正式安装
-
-确认预览内容没问题后，去掉 `--dry-run` 再运行一次：
+把 `dist/init-kit.tar.gz` 和 `dist/init-kit.tar.gz.sha256` 传到服务器的同一空目录。通过可信渠道核对摘要文件的内容，再从该目录运行以下命令。校验失败或目标目录已存在时会停止，避免覆盖已有文件。
 
 ```bash
-mise bootstrap \
-  --from https://github.com/fantasticjoe/init.git
+(
+  set -e
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum -c init-kit.tar.gz.sha256
+  else
+    shasum -a 256 -c init-kit.tar.gz.sha256
+  fi
+  mkdir "$HOME/init"
+  tar -xzf init-kit.tar.gz -C "$HOME/init"
+  cd "$HOME/init"
+  ./init.sh --profile runtime --dry-run
+)
 ```
 
-第一次运行可能会要求确认。非交互环境只有在确认 dry-run 输出后，才添加 `--yes`：
+预览通过后运行 `"$HOME/init/init.sh"` 进入菜单。便携包只包含安装程序和配套文件，安装工具仍需要访问上游服务。请保留整个解压目录，单独复制 `init.sh` 会缺少模块。
 
-```bash
-mise bootstrap \
-  --from https://github.com/fantasticjoe/init.git \
-  --yes
-```
+### 选哪些组件
 
-安装完成后，请重新打开一个 Zsh 终端，让新的配置生效。
-
-### 5. 检查是否成功
-
-运行项目自带的检查任务：
-
-```bash
-mise run doctor
-```
-
-它会检查 `mise`、Zsh、Git、curl、Oh My Zsh 仓库、受管的 `~/.zshrc` 链接，以及
-Miniforge/Conda 设置。还可以查看工具和 Conda 状态：
-
-```bash
-mise ls --current
-~/miniforge3/bin/conda info
-```
-
-### 6. 它会改什么
-
-安装只管理用户目录中的内容：
-
-- `~/.oh-my-zsh` 和两个 Zsh 插件
-- 让 `~/.zshrc` 链接到本仓库的 `dotfiles/zshrc`
-- 通过 mise 安装 Node.js LTS、稳定版 Rust、Go、uv、jq、yq、ripgrep、fd、fzf、bat
-- 把 Miniforge 安装到 `~/miniforge3`，并关闭 Conda base 自动激活
-- 从 `conda-completion` 包安装 Conda 的 Zsh 补全
-- 提供 `mise run doctor` 检查任务
-
-它不会修改登录 shell、`/etc/shells`，不会安装 Docker，也不会修改其他系统文件。
-Linux 缺少 `zsh`、`git`、`curl` 或 CA 证书时，只会提示管理员处理。
-
-### 可选：只安装需要的组件
-
-不一定要执行完整 bootstrap。`--only` 选择的是 bootstrap 阶段，不是某一个单独的
-仓库或工具。建议先预览：
-
-```bash
-mise bootstrap \
-  --from https://github.com/fantasticjoe/init.git \
-  --only packages,repos,dotfiles \
-  --dry-run
-```
-
-如果你只想配置一套完整的 Zsh，确认预览没问题后，运行同一命令但去掉
-`--dry-run`：
-
-```bash
-mise bootstrap \
-  --from https://github.com/fantasticjoe/init.git \
-  --only packages,repos,dotfiles
-```
-
-这会在需要时准备 Linux 前置包，下载 Oh My Zsh 和两个插件，并创建受管的
-`~/.zshrc` 符号链接；不会安装 mise 工具，也不会安装 Miniforge。如果这些前置条件
-已经具备，可以只使用 `--only repos,dotfiles`。
-
-其他常用选择：
-
-| 目的 | `--only` 值 |
-| --- | --- |
-| Linux 前置包 | `packages` |
-| Oh My Zsh 和插件 | `repos` |
-| 受管的 `~/.zshrc` 链接 | `dotfiles` |
-| Node.js、Rust 等 mise 工具 | `tools` |
-| Miniforge 任务 | `task` |
-
-已有 `.zshrc` 和 Git 仓库的安全检查仍然有效。例如，已有的无关 `.zshrc`，或远端地址
-不匹配的 checkout，仍会让所选阶段停止，不会被静默覆盖。
-
-### `mise.toml` 每一部分的作用
-
-`mise.toml` 就是安装计划。完整的 `mise bootstrap` 会读取下面这些部分，并把电脑
-逐步调整到声明的状态：
-
-| 部分 | 控制什么 | 本项目中的内容 |
+| 编号 | 套餐 | 内容 |
 | --- | --- | --- |
-| `[settings]` | mise 的全局行为 | `system_packages.sudo = false`，缺少系统包时只提示，不会调用 `sudo` |
-| `[bootstrap.packages]` | 系统包管理器的前置依赖 | 为 Linux 的 `apt`、`dnf`、`pacman` 声明 `zsh`、`git`、`curl` 和 CA 证书 |
-| `[bootstrap.repos]` | 克隆到用户目录的 Git 仓库 | Oh My Zsh，以及 `zsh-autosuggestions` 和 `zsh-syntax-highlighting` |
-| `[dotfiles]` | 链接或复制到 home 目录的文件 | 把 `~/.zshrc` 链接到本仓库的 `dotfiles/zshrc` |
-| `[tools]` | 由 mise 管理的用户空间工具 | Node.js LTS、稳定版 Rust、Go、uv、jq、yq、ripgrep、fd、fzf 和 bat |
-| `[tasks.*]` | 可以重复运行的项目命令 | `bootstrap` 安装并配置 Miniforge 和补全；`doctor` 检查安装结果 |
+| 1 | `runtime` | Python 3.13、uv、Node.js LTS |
+| 2 | `dev` | runtime、Go、Rust stable 和 cli |
+| 3 | `cli` | jq、yq、ripgrep（rg）、fd、fzf、bat |
+| 4 | `shell` | Zsh、Oh My Zsh、自动建议、语法高亮和 `~/.zshrc` 链接 |
+| 5 | `science` | 独立 Miniforge、Conda 的 Zsh 补全和 uv |
+| 6 | `full` | dev、shell、science。系统编译工具 `native` 单独选择 |
 
-这些部分也对应前面的单独安装命令：`--only packages` 读取
-`[bootstrap.packages]`，`--only repos` 读取 `[bootstrap.repos]`，`--only
-dotfiles` 读取 `[dotfiles]`，`--only tools` 读取 `[tools]`，`--only task`
-运行配置的 bootstrap 任务。`doctor` 需要手动运行：
+**无 sudo** 的常用流程如下。`--dry-run` 只读取本机状态，不访问网络、不调用 sudo、不安装 mise。执行后可以在当前 Bash 或 Zsh 中加载工具。
 
 ```bash
-mise run doctor
+cd "$HOME/init"
+./init.sh --profile runtime,shell --no-sudo --dry-run
+./init.sh --profile runtime,shell --no-sudo
+./init.sh --profile runtime,shell --doctor
+cd "$HOME"
+source "$HOME/init/dotfiles/activate"
+python3 --version
+node --version
+zsh
 ```
 
-这里有两个都带有 “bootstrap” 的命令，作用不同：
+Linux 下如果选中的 Shell 功能需要 Git 或 Zsh，机器上又没有，默认通过 [mise 的 conda 后端](https://mise.jdx.dev/dev-tools/backends/conda.html) 在用户目录安装缺失的命令。这条路径不依赖 Miniforge。已有可用命令会直接复用。
 
-- `mise bootstrap` 是 mise 内置的完整流程，会处理系统包、仓库、dotfiles、工具和
-  bootstrap 任务。
-- `mise run bootstrap` 只运行本项目 `[tasks.bootstrap]` 任务，也就是安装/配置
-  Miniforge；它不会执行完整流程。
-
-完整配置见 [`mise.toml`](mise.toml)。它链接的 shell 配置见
-[`dotfiles/zshrc`](dotfiles/zshrc)，任务脚本见 [`scripts/`](scripts/)。
-
-### 7. 已经有 `.zshrc` 怎么办
-
-如果 `~/.zshrc` 是普通文件或无关的符号链接，bootstrap 会拒绝覆盖。请先备份到
-一个不存在的新路径，再重新运行：
+**有 sudo** 且需要系统包时，单独传入 `--sudo`。不要执行 `sudo ./init.sh`。
 
 ```bash
-backup="$HOME/.zshrc.before-init"
-test ! -e "$backup" || { echo "请选择新的备份路径" >&2; exit 1; }
-mv "$HOME/.zshrc" "$backup"
-mise bootstrap \
-  --from https://github.com/fantasticjoe/init.git
+cd "$HOME/init"
+./init.sh --only dev,shell,native --skip rust --sudo --dry-run
+./init.sh --only dev,shell,native --skip rust --sudo
+./init.sh --only dev,shell,native --skip rust --doctor
 ```
 
-只有在确认确实要替换现有链接时，才使用 `--force-dotfiles`：
+仅在 Linux 缺依赖时通过 `/usr/bin/sudo` 调用系统包管理器。支持 apt-get、dnf、pacman。apt-get 安装前更新索引，不执行系统升级。包管理器可能一并安装依赖。工具、Git 仓库和个人配置仍由当前账号管理。没有终端时 sudo 使用 `-n`，需要密码就停止。直接以 root 登录时必须显式指定 `--allow-root`，此时所有下载程序都将以 root 身份运行，优先使用普通账号。
+
+### 精确选择和自动化
+
+`--profile` 接受套餐列表。`--only` 可以混选套餐、工具名或阶段，可以重复传入。两者选一个，最后用 `--skip` 排除组件。同一项只处理一次。脚本会保留既有安装，省略某项不会卸载它。
 
 ```bash
-mise bootstrap \
-  --from https://github.com/fantasticjoe/init.git \
-  --force-dotfiles
+(
+  set -e
+  cd "$HOME/init"
+  selection=(--only python,uv --no-sudo)
+  ./init.sh "${selection[@]}" --dry-run
+  ./init.sh "${selection[@]}" --jobs 2 --yes
+  ./init.sh "${selection[@]}" --doctor
+)
 ```
 
-以后不想使用受管配置时，请手动删除链接，再把备份移回 `~/.zshrc`。不要直接删除
-还没检查过的用户配置。
+上面的 Bash 示例适合无人值守任务。预览只核对计划与本机前置条件，安装失败会立即停止。诊断会检查同一组工具是否已启用。用 `./init.sh --help` 查看完整参数。
 
-### 8. 安装后如何使用 Conda
+| 参数或阶段 | 行为 |
+| --- | --- |
+| `mise` / `tools` | 只准备 mise / 安装 [mise.toml](mise.toml) 的全部工具 |
+| `git` / `zsh` | 单独准备命令，不修改启动文件 |
+| `repos` / `dotfiles` | 分别管理三个 Git 仓库和 `~/.zshrc` |
+| `conda` / `task` | 两者都安装或修复 Miniforge 和补全 |
+| `packages` | 单独检查主机的 Git、Zsh、curl 和 Linux CA，缺包时可用 `--sudo` |
+| `native` | 检查 cc、c++、make、pkg-config。缺少时可用 `--sudo` 补齐 Linux 工具链 |
+| `--jobs N` | 一次交给 mise 批量安装，默认并发 4，可设 1 到 16 |
+| `--doctor` | 只检查所选组件，不执行安装。需要的前置条件缺失时返回非零 |
+| `--yes` | 跳过最后确认。无终端执行安装时必须传入。不会授权 sudo 或覆盖文件 |
 
-受管的 Zsh 配置会加载 Conda，但默认不打开 `base` 环境。重新打开终端后，需要时
-再手动激活：
+未选择具体组件时，预览、诊断和 `--yes` 都以 `full` 为准。自动化任务建议始终写明组件。参数错误返回 2，环境或安装失败返回非零，可能保留上游退出码。
+
+### 遇到问题时
+
+| 现象 | 处理方式 |
+| --- | --- |
+| 只想保留自己的 `~/.zshrc` | 使用 `--profile shell --skip dotfiles` 只准备仓库和 Git。需要 Zsh 命令时改用 `--only repos,zsh`，自行配置启动文件 |
+| 提示 `Different mise default` 或 `Missing active tools` | 在项目目录外检查 `mise config ls` 和 `mise ls --global`，核实版本和配置优先级。用 `--skip` 保留自己的版本 |
+| 显示 `SHA-256 mismatch` | 停止安装，检查网络代理和固定发布文件。不要执行下载文件或用本地摘要替换固定摘要 |
+| 无人值守任务无法提权 | 确认目标账号权限。需要交互认证时，在终端单独安装依赖，再以 `--no-sudo` 运行任务 |
+
+### 安装结果和恢复
+
+- **命令生效**。Bash 启动文件保持原样。可在 Bash 或 Zsh 中执行 `source "$HOME/init/dotfiles/activate"`，或把这行加入自己的启动文件。受管 Zsh 自动加载。定时任务可在项目目录外执行 `"$HOME/.local/bin/mise" exec -- node --version`，已有系统 mise 时用它的实际路径。
+- **工具**。优先复用已有 mise，否则安装到 `~/.local/bin/mise`。一批安装成功后，才在 `~/.config/mise/conf.d/` 为新增工具创建独立的 `init-*.toml`。已有默认版本冲突时，参见上面的排查表。首装时 mise 可能先提示尚未启用工具，最终以脚本的 `Active tools` 和诊断结果为准。
+- **Shell**。已有普通文件或其他链接时默认停止。先检查内容，再用 `./init.sh --only dotfiles --backup-zshrc`。原路径会移动到唯一的 `~/.zshrc.before-init.*/.zshrc`，准确位置会打印出来。恢复时先用 `readlink "$HOME/.zshrc"` 核实链接指向本仓库，再移开链接并把备份移回。保留仓库目录，更新前审阅 [dotfiles/zshrc](dotfiles/zshrc)。脚本不会修改登录 Shell。
+- **Git**。新仓库按[固定提交](scripts/lib/shell.sh)安装。原有 checkout 只检查来源、必要文件和已跟踪的改动，不重置或自动更新。使用自己信任的 home，尤其要检查已有的自定义插件。
+- **科研环境**。`~/miniforge3/condarc.d/init.yaml` 关闭 base 自动激活，补全生成在 `~/miniforge3/var/init/`。补全使用[独立的生成命令](https://conda-incubator.github.io/conda-completion/reference/cli/)，不会改写 `~/.zshrc` 或 `~/.condarc`。安装补全依赖时 Conda 可能更新 base 中的依赖。项目依赖放到独立环境。
+- **中断**。脚本保留已成功的阶段。排除网络、校验或权限问题后用原命令复跑。`~/miniforge3` 残缺时先修复或改名保留。遇到 `~/.init.lock` 先确认没有其他进程在安装，再用 `rmdir "$HOME/.init.lock"` 清理空锁目录。
 
 ```bash
-conda env list
 conda create -n bio python=3.12
 conda activate bio
 conda deactivate
 ```
 
-普通 Python 工具使用 mise 和 uv。Scanpy、scvi-tools、PyTorch/CUDA、Snakemake、
-重度依赖 Bioconda 的软件栈，以及项目科学环境，建议放在 Conda 环境中。
+<a id="mainland-china-network-help"></a>
 
-bootstrap 会从 conda-forge 安装维护中的 `conda-completion`，并运行
-`conda completion install zsh`。它不再使用旧的 `conda-zsh-completion` Oh My Zsh
-插件，也不会运行 `conda init`，因此 Conda 不会改写受管的 `~/.zshrc`。如果已有
-Miniforge 但缺少补全，可以重新运行：
+### 平台、网络与更新
 
-```bash
-mise bootstrap \
-  --from https://github.com/fantasticjoe/init.git \
-  --only task
-```
+适用于 Linux（glibc）和 macOS 的 x86_64、ARM64。需要 Bash 3.2+ 和常用 Unix 命令。首次下载需要可信 CA、curl 或支持 HTTPS 的 GNU Wget、sha256sum 或 shasum。安装 mise 还需 tar、gzip。Miniforge 安装路径不能含空格。极简系统连这些基础工具都缺少时，先由管理员准备，或通过 `--sudo` 补装支持的缺包。HPC 站点的驱动、容器和共享存储遵循管理员策略。
 
-本项目约定 Miniforge 安装在 `~/miniforge3`。Homebrew 的
-`/opt/homebrew/Caskroom` 下的 Miniforge 不属于本 bootstrap 配置。如果旧的
-`~/.oh-my-zsh/custom/plugins/conda-zsh-completion` checkout 还在，它已经不会被加载；
-确认没有其他 Zsh 配置使用后，再手动删除。
+在中国大陆或受限网络中，优先使用机构的 `HTTPS_PROXY`、制品缓存或内网 Git 镜像。复制仓库只解决源码交付，仍需访问选中组件的上游及签名服务。公共代理和 TUNA 等镜像的可用性与内容可能变化。使用镜像时必须对照[固定的官方发布文件和摘要](scripts/lib/download.sh)，不要绕过 TLS、摘要或签名检查。脚本固定了 mise 和 Miniforge 的首装包，其他工具版本由 mise 与 conda-forge 解析，跨时间安装的版本可能变化。
 
-### 9. 更新或使用本地 checkout
+Git 用户审阅更新后执行 `git pull --ff-only`，再预览和复跑所选套餐。便携包用户可解压到新目录，核对后切换 `~/.zshrc` 指向的仓库，确认能正常启动再移走旧目录。从家目录执行 `mise upgrade node` 可单独更新工具。脚本不会自动切换现有 Git checkout 的提交。
 
-想更新本仓库和受管的干净 checkout 时运行：
+### 已在使用 mise 的账号
+
+`./init.sh` 只从 [mise.toml](mise.toml) 的 `[tools]` 读取工具清单和版本，按命令行选择安装。运行时会忽略当前项目的工具配置。自定义 `MISE_CONFIG_DIR` 或 `XDG_CONFIG_HOME` 时，配置路径须位于当前用户的家目录内，且各级目录都由该用户持有、不经过符号链接。
+
+原有 [mise bootstrap](https://mise.jdx.dev/bootstrap.html) 入口仍然可用。它使用 mise 自己的信任和覆盖规则，`--only` 按阶段选择。审阅并信任仓库后，可在仓库目录预览。
 
 ```bash
-mise bootstrap \
-  --from https://github.com/fantasticjoe/init.git \
-  --update
+mise bootstrap --dry-run --only repos,dotfiles,task
 ```
 
-更新不会重置有改动的 Git 仓库。请先提交或保存本地改动；不确定时先加
-`--dry-run` 预览。
-
-审阅代码、准备离线安装，或使用已批准的内部镜像时，可以先 clone 到本地：
-
-```bash
-mkdir -p "$HOME/src"
-git clone https://github.com/fantasticjoe/init.git "$HOME/src/init"
-cd "$HOME/src/init"
-mise trust
-mise bootstrap --from "$PWD" --dry-run
-mise bootstrap --from "$PWD"
-```
-
-本地 checkout 只解决 bootstrap 源码的位置；Oh My Zsh 和插件仓库仍需可访问，或已
-经作为有效 Git checkout 放在目标位置。
-
-### 10. 中国大陆网络帮助
-
-能访问时，优先使用官方 GitHub 和 `mise.run` 地址。访问慢或失败时，按以下顺序尝试：
-
-1. 使用机构 HTTP(S) 代理、制品缓存或已经批准的内部 Git 镜像。代理能处理网络时，
-   README 前面的命令不需要改。
-2. 在能访问 GitHub 的网络环境先准备本地 checkout，再复制到目标机器，运行
-   `mise bootstrap --from /path/to/init`。
-3. 公共 GitHub 代理只作为最后手段。使用前查看当前文档并确认信任运营方。
-   `ghfast.top`、`gh-proxy.com` 等服务可能失效或改变 URL 格式，不是本项目的官方源。
-
-只有服务商明确说明“可以给完整 GitHub URL 加前缀”时，才使用下面的形式。请替换占位符，
-先检查内容，不要把陌生镜像的响应直接通过管道交给 `bash`：
-
-```bash
-MIRROR_PREFIX='https://<approved-provider-prefix>/'
-
-git clone "${MIRROR_PREFIX}https://github.com/fantasticjoe/init.git" \
-  "$HOME/src/init"
-cd "$HOME/src/init"
-mise trust
-mise bootstrap --from "$PWD" --dry-run
-mise bootstrap --from "$PWD"
-```
-
-如果服务商也明确支持代理 `mise.run`，可以按它的文档安装 mise；否则使用机构的
-`HTTPS_PROXY`，或从已批准的缓存/软件包安装。`mise.toml` 中的 Oh My Zsh 和插件仍然
-来自 GitHub；代理无法提供时，请使用本地 checkout 或机构缓存，不要混入未知来源。
-
-#### 可选：使用清华 TUNA Miniforge 镜像
-
-如果只是 Miniforge 下载慢，可以单独使用 TUNA 镜像。根据机器选择安装包，先检查脚本，
-并安装到 bootstrap 约定的 `~/miniforge3`：
-
-```bash
-asset=Miniforge3-MacOSX-arm64.sh
-tmp_dir="$(mktemp -d "${TMPDIR:-/tmp}/miniforge3.XXXXXX")"
-curl -fL \
-  "https://mirrors.tuna.tsinghua.edu.cn/anaconda/miniforge/$asset" \
-  -o "$tmp_dir/$asset"
-sed -n '1,80p' "$tmp_dir/$asset"
-bash "$tmp_dir/$asset" -b -p "$HOME/miniforge3"
-"$HOME/miniforge3/bin/conda" config --set auto_activate_base false
-rm -f "$tmp_dir/$asset"
-rmdir "$tmp_dir" 2>/dev/null || true
-```
-
-其他架构请使用 `Miniforge3-Linux-x86_64.sh`、`Miniforge3-Linux-aarch64.sh` 或
-`Miniforge3-MacOSX-x86_64.sh`。官方发布提供校验值时，请进行比对。镜像脚本在检查前
-都应视为不可信，绝不要直接 `curl ... | bash`。
-
-### 11. 常见问题
-
-| 现象 | 处理方法 |
+| 配置段 | 作用 |
 | --- | --- |
-| `mise: command not found` | 执行 `export PATH="$HOME/.local/bin:$PATH"`，或直接使用 `~/.local/bin/mise`。 |
-| bootstrap 拒绝处理 `~/.zshrc` | 按第 7 步先备份，不要直接删除。 |
-| Linux 缺少前置包 | 请管理员安装 `zsh`、`git`、`curl` 和 CA 证书，再重新运行。 |
-| `~/miniforge3` 不完整 | 改名保留后重新运行 bootstrap。 |
-| GitHub 无法访问 | 使用批准的代理/缓存，或按第 10 步使用本地 checkout。 |
+| `[settings]` | 关闭自动安装工具和自动提权 |
+| `[bootstrap.packages]` / `[bootstrap.repos]` | Linux 基础包、Oh My Zsh 与两个插件的来源 |
+| `[dotfiles]` / `[tools]` | Zsh 链接、工具与版本 |
+| `[tasks.bootstrap]` / `[tasks.doctor]` | 安装 Miniforge 与补全、检查主机前置条件和 Shell、Conda |
 
-完整检查可以运行：
+`mise run doctor` 面向上述 bootstrap 流程。仅检查自选开发工具时使用 `./init.sh --doctor --profile dev`。
+
+---
+
+<a id="english"></a>
+
+## English
+
+### First login
+
+Sign in as the target user. Keep the complete trusted checkout in a stable directory. The installer loads its catalog, modules and shell files from that directory.
 
 ```bash
-mise doctor
-mise run doctor
+git clone https://github.com/fantasticjoe/init.git "$HOME/init" &&
+  cd "$HOME/init" &&
+  ./init.sh --list &&
+  ./init.sh
 ```
 
-### 12. 兼容入口与边界
+Enter `1,4` for runtimes and Zsh, or enter names such as `python,uv,git`. Review the plan and enter `y` to apply. Enter cancels at either prompt. Use `q` to quit the menu or `NO_COLOR=1` for plain output.
 
-旧版 `init.sh` 仍然保留为兼容入口。它只负责在需要时安装 mise，再把参数转交给
-`mise bootstrap`；不会自行安装系统包或修改 shell 文件：
+### Servers without Git
+
+Run the [packaging script](scripts/package.py) from a trusted checkout. It reads an explicit list of working tree files and excludes local settings, caches and Git history. Only the packaging machine needs Python 3. The installer needs Bash and the standard utilities listed below.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/fantasticjoe/init/main/init.sh \
-  -o "$HOME/init.sh"
-sed -n '1,220p' "$HOME/init.sh"
-bash "$HOME/init.sh" --dry-run
+python3 scripts/package.py
 ```
 
-支持 Intel/Apple Silicon macOS，以及 `x86_64`/`aarch64` Linux。工作站或服务器可以
-考虑 Rootless Podman；HPC 通常由站点提供 Apptainer 或 Singularity。容器、NFS、Lustre、
-GPFS 和作业调度都要遵循所在机构的规定。
+Transfer `dist/init-kit.tar.gz` and `dist/init-kit.tar.gz.sha256` to the same empty directory on the server. Confirm the checksum file through a trusted channel, then run this block there. It stops on verification failure or if the destination already exists.
 
-### 13. 许可证
+```bash
+(
+  set -e
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum -c init-kit.tar.gz.sha256
+  else
+    shasum -a 256 -c init-kit.tar.gz.sha256
+  fi
+  mkdir "$HOME/init"
+  tar -xzf init-kit.tar.gz -C "$HOME/init"
+  cd "$HOME/init"
+  ./init.sh --profile runtime --dry-run
+)
+```
 
-MIT，见 [LICENSE](LICENSE)。
+After a successful preview, run `"$HOME/init/init.sh"` to open the menu. The kit contains the installer and its support files. Installing tools still requires upstream access. Keep the entire extracted directory. A standalone `init.sh` lacks the required modules.
+
+### Choose an environment
+
+| Key | Profile | Includes |
+| --- | --- | --- |
+| 1 | `runtime` | Python 3.13, uv, Node.js LTS |
+| 2 | `dev` | runtime, Go, stable Rust and cli |
+| 3 | `cli` | jq, yq, ripgrep (rg), fd, fzf and bat |
+| 4 | `shell` | Zsh, Oh My Zsh, autosuggestions, syntax highlighting and a `~/.zshrc` link |
+| 5 | `science` | Standalone Miniforge, Conda completion for Zsh and uv |
+| 6 | `full` | dev, shell and science. Select `native` separately for host compilers |
+
+**Without sudo**, preview locally, install and check the same selection. A dry run makes no network requests, installs nothing and never calls sudo.
+
+```bash
+cd "$HOME/init"
+./init.sh --profile runtime,shell --no-sudo --dry-run
+./init.sh --profile runtime,shell --no-sudo
+./init.sh --profile runtime,shell --doctor
+cd "$HOME"
+source "$HOME/init/dotfiles/activate"
+python3 --version
+node --version
+zsh
+```
+
+On Linux, the installer reuses available shell commands. Missing Git or Zsh required by the selected shell features can be installed under your account through [mise’s conda backend](https://mise.jdx.dev/dev-tools/backends/conda.html). This works without Miniforge.
+
+**With sudo**, opt in only when you want system packages installed. Run as your own user. Avoid `sudo ./init.sh`.
+
+```bash
+cd "$HOME/init"
+./init.sh --only dev,shell,native --skip rust --sudo --dry-run
+./init.sh --only dev,shell,native --skip rust --sudo
+./init.sh --only dev,shell,native --skip rust --doctor
+```
+
+Only missing Linux prerequisites trigger `/usr/bin/sudo` with apt-get, dnf or pacman. The apt path refreshes the package index first. No full system upgrade runs. The package manager may install dependencies. User tools, repositories and dotfiles stay under your account. Without a terminal, sudo runs with `-n` and fails if authentication is needed. Direct root logins require `--allow-root` and run downloaded programs as root. Prefer an ordinary account.
+
+### Individual components and automation
+
+Choose profiles with `--profile` or mix profiles, individual tools and stages with `--only`. Both flags accept comma-separated values and can be repeated individually. Apply `--skip` to exclude items. Selections are deduplicated and additive. Omitting an item leaves it installed.
+
+```bash
+(
+  set -e
+  cd "$HOME/init"
+  selection=(--only python,uv --no-sudo)
+  ./init.sh "${selection[@]}" --dry-run
+  ./init.sh "${selection[@]}" --jobs 2 --yes
+  ./init.sh "${selection[@]}" --doctor
+)
+```
+
+This unattended Bash example stops on the first error. The preview checks the plan and local prerequisites. Diagnostics verify that the same tools are active. See `./init.sh --help` for all options.
+
+| Option or stage | Behavior |
+| --- | --- |
+| `mise` / `tools` | Prepare mise alone or install all tools in [mise.toml](mise.toml) |
+| `git` / `zsh` | Prepare the command without touching startup files |
+| `repos` / `dotfiles` | Manage the three Git checkouts or just the `~/.zshrc` link |
+| `conda` / `task` | Install or repair Miniforge and completion |
+| `packages` | Check host Git, Zsh, curl and Linux CA certificates. Add `--sudo` to install missing packages |
+| `native` | Check cc, c++, make and pkg-config. Add `--sudo` to install missing Linux build tools |
+| `--jobs N` | Install in one mise batch with 1 to 16 jobs, default 4 |
+| `--doctor` | Check the selection without installing. Missing requirements fail the check |
+| `--yes` | Skip final confirmation. Required for unattended installs. Grants no sudo or file replacement permissions |
+
+With no selection, preview, diagnostics and `--yes` target `full`. Always specify a selection in automation. Invalid arguments return 2. Installation and environment failures return nonzero and may propagate the upstream exit code.
+
+### Troubleshooting
+
+| Symptom | Action |
+| --- | --- |
+| Keep an existing `~/.zshrc` | Use `--profile shell --skip dotfiles` for the repositories and Git. Use `--only repos,zsh` to include the Zsh command. Configure your own startup file |
+| `Different mise default` or `Missing active tools` | Outside the checkout, run `mise config ls` and `mise ls --global` to inspect precedence and versions. Use `--skip` to keep your own version |
+| `SHA-256 mismatch` | Stop and check your proxy and the pinned upstream release. Never run the download or replace a pin with the local digest |
+| Unattended sudo fails | Check the account permissions. If authentication requires a terminal, install host prerequisites interactively and rerun the job with `--no-sudo` |
+
+### Activation and recovery
+
+- **Shell access**. In Bash or Zsh run `source "$HOME/init/dotfiles/activate"`. You can add it to your own startup file. The installer leaves Bash startup files intact. Managed Zsh activates automatically. For jobs outside the checkout, use `"$HOME/.local/bin/mise" exec -- node --version` or substitute the actual path of an existing mise.
+- **Tools**. The installer reuses mise or places it at `~/.local/bin/mise`. New `init-*.toml` fragments under `~/.config/mise/conf.d/` are published after the batch succeeds. If a global version conflicts, see the troubleshooting table. During installation mise may report tools are not active yet. Look for the final `Active tools` result and run the checks.
+- **Dotfiles**. A conflicting `~/.zshrc` stops the run. Inspect it, then use `./init.sh --only dotfiles --backup-zshrc`. The installer prints the unique `~/.zshrc.before-init.*/.zshrc` backup. To restore, verify the target with `readlink "$HOME/.zshrc"`, move the managed link aside and move the backup back. Keep the checkout and review changes to [dotfiles/zshrc](dotfiles/zshrc) before updating. Your login shell stays unchanged.
+- **Git**. New checkouts use [pinned commits](scripts/lib/shell.sh). Existing checkouts are checked for expected origins, required files and tracked changes. The installer never resets or auto-updates them. Use a trusted home directory and inspect existing custom plugins.
+- **Conda**. `~/miniforge3/condarc.d/init.yaml` disables automatic base activation. [Completion generation](https://conda-incubator.github.io/conda-completion/reference/cli/) targets `~/miniforge3/var/init/`, leaving `~/.zshrc` and `~/.condarc` untouched. Installing completion may update dependencies in base. Keep project dependencies in separate environments.
+- **Interrupted runs**. Successful stages remain installed. Correct any network, verification or permission error and rerun the same selection. Preserve or repair an incomplete `~/miniforge3` first. If `~/.init.lock` remains, check that no other install is running before using `rmdir "$HOME/.init.lock"` on the empty lock directory.
+
+```bash
+conda create -n bio python=3.12
+conda activate bio
+conda deactivate
+```
+
+### Platforms, mainland China networks and updates
+
+Use Linux with glibc or macOS on x86_64 or ARM64. You need Bash 3.2+ and standard Unix utilities. Initial downloads require trusted CA certificates, curl or HTTPS-capable GNU Wget, and sha256sum or shasum. Installing mise also needs tar and gzip. The Miniforge installer rejects spaces in its prefix. On minimal hosts request prerequisites from the administrator or use `--sudo` for supported packages. Follow local policies for drivers, containers and HPC storage.
+
+For restricted networks, prefer an institutional `HTTPS_PROXY`, artifact cache or internal Git mirror. Copying the repository transfers source only. Selected tools and signature services still require connectivity. Public proxies and mirrors such as TUNA may change. Check any mirrored files against the [pinned upstream assets and digests](scripts/lib/download.sh). Keep TLS, digest and signature verification enabled. The initial mise and Miniforge releases are pinned. Tool and dependency versions resolved through mise and conda-forge may change over time.
+
+Review incoming changes, use `git pull --ff-only` and preview the selection again. For a kit update, extract into a fresh directory. Review it, switch the managed `~/.zshrc` link and verify startup before removing the old directory. Use `mise upgrade node` from home to upgrade a tool explicitly. Existing shell repositories stay at their current commits.
+
+### If you already use mise
+
+`./init.sh` reads tool names and versions from `[tools]` in [mise.toml](mise.toml) and applies the command-line selection. Tool installation ignores the current project configuration. If you override `MISE_CONFIG_DIR` or `XDG_CONFIG_HOME`, keep the configuration inside your home directory. Every directory along the path must belong to you and be free of symlinks.
+
+The original [mise bootstrap](https://mise.jdx.dev/bootstrap.html) entry point retains its own trust and replacement rules. Its `--only` selects stages. After reviewing and trusting the checkout, preview from its root.
+
+```bash
+mise bootstrap --dry-run --only repos,dotfiles,task
+```
+
+| Section | Purpose |
+| --- | --- |
+| `[settings]` | Disables automatic tool installation and sudo |
+| `[bootstrap.packages]` / `[bootstrap.repos]` | Linux prerequisites, Oh My Zsh and the two plugin sources |
+| `[dotfiles]` / `[tools]` | Zsh symlink, tool catalog and versions |
+| `[tasks.bootstrap]` / `[tasks.doctor]` | Install Miniforge with completion and check host prerequisites, shell and Conda |
+
+Use `mise run doctor` for this bootstrap workflow. Use `./init.sh --doctor --profile dev` to check the user-level development tools.
+
+<a id="checks"></a>
+
+## Checks
+
+Run from the checkout with Git, Python 3.11+, Zsh and ShellCheck available. Tests use temporary homes, restricted command paths, simulated download failures and real pseudo-terminals. They never install host packages.
+
+```bash
+python3 -B -m unittest discover -s tests -v
+shellcheck -ax init.sh scripts/*.sh dotfiles/activate
+zsh -fn dotfiles/zshrc
+zsh -fn dotfiles/activate
+```
+
+The packaging tests check file membership, permissions, checksums, repeatability and symlink rejection. Keep the allowlist in [scripts/package.py](scripts/package.py) up to date when adding installer files.
+
+When changing the catalog, keep one `name = "version"` per line in `[tools]`. Keep profile descriptions and executable mappings in sync. For release updates compare each asset and SHA-256 with the official [mise releases](https://github.com/jdx/mise/releases) and [Miniforge releases](https://github.com/conda-forge/miniforge/releases) before editing the pins.

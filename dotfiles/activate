@@ -1,0 +1,35 @@
+# shellcheck shell=bash
+# Source this file in Bash or Zsh. Never edit a startup file from here.
+case ":$PATH:" in
+  *":$HOME/.local/bin:"*) ;;
+  *) if [ -d "$HOME/.local/bin" ]; then export PATH="$HOME/.local/bin:$PATH"; fi ;;
+esac
+
+if [ -r "$HOME/miniforge3/etc/profile.d/conda.sh" ] && ! typeset -f conda >/dev/null 2>&1; then
+  # shellcheck disable=SC1091
+  . "$HOME/miniforge3/etc/profile.d/conda.sh"
+fi
+
+if command -v mise >/dev/null 2>&1; then
+  if [ -n "${ZSH_VERSION:-}" ]; then
+    _init_shell=zsh
+  elif [ -n "${BASH_VERSION:-}" ]; then
+    _init_shell=bash
+  else
+    return 1
+  fi
+
+  # Command substitution inside eval would mask a failed generator and
+  # execute whatever it printed before the error.
+  if ! _init_hook=$(mise activate "$_init_shell"); then
+    unset _init_hook _init_shell
+    printf '%s\n' 'init: mise activation failed' >&2
+    return 1
+  fi
+  unset _init_shell
+  if ! eval "$_init_hook"; then
+    unset _init_hook
+    return 1
+  fi
+  unset _init_hook
+fi
