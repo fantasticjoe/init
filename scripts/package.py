@@ -11,7 +11,7 @@ DIST = ROOT / "dist"
 NAME = "init-kit.tar.gz"
 EXECUTABLES = ("init.sh", "scripts/doctor.sh", "scripts/install-miniforge.sh")
 SOURCES = EXECUTABLES + (
-    "LICENSE", "README.md", "mise.toml",
+    "LICENSE", "README.md", "assets/logo.svg", "mise.toml",
     "dotfiles/activate", "dotfiles/zshrc",
     "scripts/lib/cli.sh", "scripts/lib/conda.sh", "scripts/lib/download.sh",
     "scripts/lib/host.sh", "scripts/lib/shell.sh", "scripts/lib/tools.sh",

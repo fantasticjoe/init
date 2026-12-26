@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 328 112" width="328" height="112" role="img" aria-labelledby="title">
+  <title id="title">init</title>
+  <view id="mark" viewBox="0 0 112 112"/>
+  <style>
+    @media (prefers-color-scheme: dark) { #wordmark { fill: #ecf5fa } }
+  </style>
+  <defs>
+    <linearGradient id="lid" x1="0" y1="0" x2="0.85" y2="1">
+      <stop stop-color="#19d6bc"/>
+      <stop offset="1" stop-color="#007799"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="0" x2="1">
+      <stop stop-color="#127fa9"/>
+      <stop offset=".5" stop-color="#12639d"/>
+      <stop offset=".5" stop-color="#124582"/>
+      <stop offset="1" stop-color="#2867be"/>
+    </linearGradient>
+  </defs>
+  <g id="server">
+    <path fill="url(#edge)" d="M4 60q0-3 3-1l41 22q8 4 16 0l41-22q3-2 3 1v14q0 6-6 9L64 103q-8 4-16 0L10 83q-6-3-6-9Z"/>
+    <path fill="url(#edge)" d="M4 31h104v15q0 6-6 9L64 75q-8 4-16 0L10 55q-6-3-6-9Z"/>
+    <path fill="url(#lid)" d="M48 6q8-4 16 0l38 20q12 6 0 12L64 58q-8 4-16 0L10 38q-12-6 0-12Z"/>
+    <path fill="none" stroke="#fff" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round" d="m39 23 13 9-13 9m19 0h15"/>
+    <path fill="none" stroke="#65ffe0" stroke-width="5" stroke-linecap="round" d="m85 82 10-5"/>
+  </g>
+  <g id="wordmark" fill="#122537">
+    <rect x="135" y="39" width="19" height="55" rx="3"/>
+    <rect x="134" y="12" width="21" height="19" rx="6"/>
+    <path d="M167 42q0-3 3-3h12q3 0 3 3v4q7-9 20-9c15 0 23 10 23 26v28q0 3-3 3h-13q-3 0-3-3V65q0-12-10-12-13 0-13 15v23q0 3-3 3h-13q-3 0-3-3Z"/>
+    <rect x="241" y="39" width="19" height="55" rx="3"/>
+    <rect x="240" y="12" width="21" height="19" rx="6"/>
+    <path d="M282 25q0-3 3-4l12-4q4-1 4 3v19h17q3 0 3 3v10q0 3-3 3h-17v15q0 9 9 9 4 0 9-2 3-1 3 2v11q0 2-3 3-6 3-14 3-23 0-23-23V55h-9q-3 0-3-3V42q0-3 3-3h9Z"/>
+  </g>
+</svg>

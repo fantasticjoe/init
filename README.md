@@ -1,4 +1,11 @@
-# init
+<h1 align="center">
+  <img src="assets/logo.svg" alt="init" width="246">
+</h1>
+
+<p align="center">
+  <a href="https://github.com/fantasticjoe/init/releases/latest"><img src="https://img.shields.io/github/v/release/fantasticjoe/init?label=version&amp;logo=github&amp;color=087f83&amp;labelColor=24292f" alt="Latest stable release"></a>
+  <a href="https://github.com/fantasticjoe/init/actions/workflows/check.yml?query=branch%3Amain+event%3Apush"><img src="https://github.com/fantasticjoe/init/actions/workflows/check.yml/badge.svg?branch=main&amp;event=push" alt="CI on main"></a>
+</p>
 
 在新服务器上按需配置运行时、开发工具、Shell 和科研环境。默认使用当前账号，可先离线预览，再确认执行。
 

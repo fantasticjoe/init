@@ -19,7 +19,7 @@ class PortableKit(unittest.TestCase):
         self.root = Path(temp.name) / "trusted checkout"
         self.dist = self.root / "dist"
         self.files = {"init.sh", "README.md", "LICENSE", "mise.toml",
-                      "dotfiles/zshrc", "dotfiles/activate", "scripts/package.py"}
+                      "assets/logo.svg", "dotfiles/zshrc", "dotfiles/activate", "scripts/package.py"}
         for pattern in ("scripts/*.sh", "scripts/lib/*.sh", "tests/test_*.py"):
             self.files.update(str(p.relative_to(ROOT)) for p in ROOT.glob(pattern))
         for name in self.files:
